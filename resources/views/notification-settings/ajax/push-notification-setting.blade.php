@@ -9,7 +9,12 @@
             </div>
 
             <div class="col-lg-12 mb-2">
-                <x-forms.checkbox :fieldLabel="__('app.enable').' Beams Push Notification (' . __('app.recommended') .')'" fieldName="beams_push_status" fieldId="beams_push_status"
+                <x-forms.checkbox :fieldLabel="__('app.enable').' Firebase Push Notification (' . __('app.recommended') .')'" fieldName="firebase_push_status" fieldId="firebase_push_status"
+                    fieldValue="active" fieldRequired="true" :checked="$pushSettings->firebase_push_status == 'active'" />
+            </div>
+
+            <div class="col-lg-12 mb-2">
+                <x-forms.checkbox :fieldLabel="__('app.enable').' Beams Push Notification'" fieldName="beams_push_status" fieldId="beams_push_status"
                     fieldValue="active" fieldRequired="true" :checked="$pushSettings->beams_push_status == 'active'" />
             </div>
 
@@ -49,6 +54,32 @@
             </div>
 
         </div>
+
+        <div class="row firebase_push_details mt-3 @if ($pushSettings->firebase_push_status == 'inactive') d-none @endif">
+            <div class="col-lg-12">
+                <div class="alert alert-info" role="alert">
+                    <strong>@lang('app.note'):</strong> Paste your Firebase Service Account JSON key (entire JSON content from your Firebase Console)
+                </div>
+            </div>
+
+            <div class="col-lg-6 col-md-6">
+                <x-forms.text :fieldLabel="__('Firebase Project ID')"
+                    :fieldPlaceholder="__('e.g., puppy-4ca26')" fieldName="firebase_project_id" fieldId="firebase_project_id" fieldRequired="true"
+                    :fieldValue="$pushSettings->firebase_project_id" />
+            </div>
+
+            <div class="col-lg-12">
+                <x-forms.textarea :fieldLabel="__('Firebase Service Account JSON')" fieldName="firebase_server_key" fieldId="firebase_server_key" fieldRequired="true"
+                    :fieldPlaceholder="__('Paste your complete Firebase service account JSON (from Firebase Console > Project Settings > Service Accounts)')"
+                    :fieldValue="$pushSettings->firebase_server_key" />
+            </div>
+
+            <div class="col-lg-12">
+                <x-forms.textarea :fieldLabel="__('Firebase Credentials (Optional)')" fieldName="firebase_credentials" fieldId="firebase_credentials" 
+                    :fieldPlaceholder="__('(Optional) Additional configuration if needed')"
+                    :fieldValue="$pushSettings->firebase_credentials" />
+            </div>
+        </div>
     </div>
 
     <div class="col-xl-4 col-lg-12 col-md-12 ntfcn-tab-content-right border-left-grey p-4">
@@ -69,12 +100,37 @@
     </div>
 
     <!-- Buttons Start -->
-    <div class="w-100 border-top-grey set-btns">
+    <div class="w-100 border-top-grey set-btns p-4">
+        @if ($pushSettings->firebase_push_status == 'active')
+            <div class="mb-3">
+                <div class="alert alert-info" role="alert">
+                    <strong>@lang('app.note'):</strong> To test Firebase notifications:
+                    <ul class="mt-2">
+                        <li>Enter a test FCM token below (get one from <a href="https://firebase.google.com/docs/cloud-messaging/send-downstream" target="_blank">Firebase Console</a>)</li>
+                        <li>Or register a device using API endpoint <code>POST /api/device-tokens</code></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-lg-8">
+                    <x-forms.text :fieldLabel="__('Test FCM Token (Optional)')"
+                        fieldName="test_fcm_token"
+                        fieldId="test_fcm_token"
+                        :fieldPlaceholder="__('Paste your FCM token here to send a test notification')" 
+                        :fieldValue="''" />
+                    <small class="text-muted d-block mt-1">
+                        Get a test token from Firebase Console → Cloud Messaging → Send test message
+                    </small>
+                </div>
+            </div>
+        @endif
+
         <x-setting-form-actions>
             <x-forms.button-primary id="save-push-form" class="mr-3" icon="check">@lang('app.save')
             </x-forms.button-primary>
 
-            @if ($pushSettings->status == 'active' || $pushSettings->beams_push_status == 'active')
+            @if ($pushSettings->status == 'active' || $pushSettings->beams_push_status == 'active' || $pushSettings->firebase_push_status == 'active')
                 <x-forms.button-secondary id="send-test-notification" icon="location-arrow">
                 @lang('modules.slackSettings.sendTestNotification')</x-forms.button-secondary>
             @endif
@@ -97,10 +153,43 @@
         });
 
         $('body').on('click', '#send-test-notification', function() {
+            var testToken = $('#test_fcm_token').val();
+            
+            var url = "{{ route('push_notification_settings.send_test_notification') }}";
+            if (testToken) {
+                url += '?test_fcm_token=' + encodeURIComponent(testToken);
+            }
+            
             $.easyAjax({
-                url: "{{ route('push_notification_settings.send_test_notification') }}",
+                url: url,
                 type: "GET",
+                success: function(response) {
+                    $.swal({
+                        title: "@lang('app.success')",
+                        text: response.message,
+                        type: "success"
+                    });
+                },
+                error: function(error) {
+                    var message = error.responseJSON?.message || 'Failed to send test notification';
+                    $.swal({
+                        title: "@lang('app.error')",
+                        text: message,
+                        type: "error"
+                    });
+                }
             })
+        });
+
+        $(document).on('change', '#firebase_push_status', function() {
+            $('.firebase_push_details').toggleClass('d-none');
+            $('#beams_push_status').prop('checked', false);
+            $('#push_status').prop('checked', false);
+
+            if ($(this).is(':checked')) {
+                $('.beams_push_details').addClass('d-none');
+                $('.push_details').addClass('d-none');
+            }
         });
 
         var checkboxes = document.querySelectorAll(".notification input[type=checkbox]");

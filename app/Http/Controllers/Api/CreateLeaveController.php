@@ -26,32 +26,33 @@ class CreateLeaveController extends Controller
             $user = Auth::user();
             $data = $request->validated();
 
-            $leave = Leave::create([
-                'user_id' => $user->id,
-                'leave_type_id' => $data['leave_type_id'],
-                'duration' => $data['duration'],
-                'leave_date' => $data['leave_date'],
-                'reason' => $data['reason'],
-                'half_day_type' => $data['half_day_type'] ?? null,
-                'count' => $data['count'] ?? 1,
-                'paid' => $data['paid'] ?? true,
-                'status' => 'pending',
-                'company_id' => $user->company_id,
-                'unique_id' => Str::random(16),
-            ]);
-
-            if ($request->hasFile('files')) {
-                $this->storeLeaveFiles($request, $leave, $user);
+            if ($data['duration'] === 'multiple') {
+                $leaves = $this->createMultiDayLeaves($data, $user);
+            } else {
+                $leaves = [$this->createSingleDayLeave($data, $user)];
             }
 
-            $leave->load(['user', 'type', 'files']);
+            if ($request->hasFile('files')) {
+                foreach ($leaves as $leave) {
+                    $this->storeLeaveFiles($request, $leave, $user);
+                }
+            }
+
+            foreach ($leaves as $leave) {
+                $leave->load(['user', 'type', 'files']);
+            }
 
             DB::commit();
+
+            $responseData = count($leaves) === 1 ? $this->formatLeaveData($leaves[0]) : [
+                'count' => count($leaves),
+                'leaves' => array_map(fn($leave) => $this->formatLeaveData($leave), $leaves),
+            ];
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Leave request submitted successfully',
-                'data' => $this->formatLeaveData($leave),
+                'data' => $responseData,
             ], 201);
 
         } catch (\Exception $e) {
@@ -63,6 +64,62 @@ class CreateLeaveController extends Controller
                 'message' => 'Failed to create leave request: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Create a single day leave request.
+     */
+    private function createSingleDayLeave(array $data, $user): Leave
+    {
+        return Leave::create([
+            'user_id' => $user->id,
+            'leave_type_id' => $data['leave_type_id'],
+            'duration' => $data['duration'],
+            'leave_date' => $data['leave_date'],
+            'reason' => $data['reason'],
+            'half_day_type' => $data['half_day_type'] ?? null,
+            'count' => $data['count'] ?? 1,
+            'paid' => $data['paid'] ?? true,
+            'status' => 'pending',
+            'company_id' => $user->company_id,
+            'unique_id' => Str::random(16),
+        ]);
+    }
+
+    /**
+     * Create multiple day leave requests.
+     *
+     * @return array
+     */
+    private function createMultiDayLeaves(array $data, $user): array
+    {
+        $startDate = \Carbon\Carbon::parse($data['leave_date']);
+        $endDate = \Carbon\Carbon::parse($data['multi_date']);
+        $groupId = Str::random(16);
+        $leaves = [];
+
+        while ($startDate <= $endDate) {
+            $leave = Leave::create([
+                'user_id' => $user->id,
+                'leave_type_id' => $data['leave_type_id'],
+                'duration' => 'full day',
+                'leave_date' => $startDate->copy(),
+                'end_date' => $endDate->copy(),
+                'reason' => $data['reason'],
+                'half_day_type' => null,
+                'count' => 1,
+                'paid' => $data['paid'] ?? true,
+                'status' => 'pending',
+                'company_id' => $user->company_id,
+                'unique_id' => Str::random(16),
+                'leave_group_id' => $groupId,
+            ]);
+
+            $leaves[] = $leave;
+            $startDate->addDay();
+        }
+
+        return $leaves;
     }
 
     /**
@@ -224,11 +281,13 @@ class CreateLeaveController extends Controller
             'leave_type_id' => $leave->leave_type_id,
             'duration' => $leave->duration,
             'leave_date' => $leave->leave_date ? $leave->leave_date->format('Y-m-d') : null,
+            'end_date' => $leave->end_date ? $leave->end_date->format('Y-m-d') : null,
             'reason' => $leave->reason,
             'status' => $leave->status,
             'half_day_type' => $leave->half_day_type,
             'count' => $leave->count,
             'paid' => $leave->paid,
+            'leave_group_id' => $leave->leave_group_id,
             'created_at' => $leave->created_at,
             'updated_at' => $leave->updated_at,
             'user' => $leave->user ? [

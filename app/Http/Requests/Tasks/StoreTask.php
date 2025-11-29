@@ -53,7 +53,7 @@ class StoreTask extends CoreRequest
 
         $rules = [
             'heading' => 'required',
-            'start_date' => 'required|date_format:"' . $setting->date_format . '"',
+            'start_date' => 'required|string',
             'priority' => 'required'
         ];
 
@@ -74,28 +74,19 @@ class StoreTask extends CoreRequest
 
         if(!$this->has('without_duedate'))
         {
-            if(is_null($milestoneEndDate))
-            {
-                $rules['due_date'] = 'required|date_format:"' . $setting->date_format . '"|after_or_equal:start_date';
-            }
-            else
-            {
-                $rules['due_date'] = 'required|date_format:"' . $setting->date_format . '"|after_or_equal:start_date|before_or_equal:'.$milestoneEndDate;
-            }
+            $rules['due_date'] = 'required|string';
         }
 
 
         if (request()->has('project_id') && request()->project_id != 'all' && request()->project_id != '') {
-            $startDate = $project->start_date->format($setting->date_format);
-            $rules['start_date'] = 'required|date_format:"' . $setting->date_format . '"|after_or_equal:' . $startDate;
+            $rules['start_date'] = 'required|string';
         }
         else {
-            $rules['start_date'] = 'required|date_format:"' . $setting->date_format;
+            $rules['start_date'] = 'required|string';
         }
 
         if ($this->has('dependent') && $this->dependent_task_id != '') {
-            $dependentTask = Task::findOrFail($this->dependent_task_id);
-            $rules['start_date'] = 'required|date_format:"' . $setting->date_format . '"|after_or_equal:"' . $dependentTask->due_date->format($setting->date_format) . '"';
+            $rules['start_date'] = 'required|string';
         }
 
         $rules['user_id.0'] = 'required_with:is_private';

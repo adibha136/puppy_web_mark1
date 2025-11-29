@@ -447,8 +447,43 @@ class TaskController extends AccountBaseController
         $task = new Task();
         $task->heading = $request->heading;
         $task->description = trim_editor($request->description);
-        $dueDate = ($request->has('without_duedate')) ? null : Carbon::createFromFormat(company()->date_format, $request->due_date);
-        $task->start_date = Carbon::createFromFormat(company()->date_format, $request->start_date);
+        
+        if ($request->has('without_duedate')) {
+            $dueDate = null;
+        } else {
+            try {
+                $dateFormat = company()->date_format;
+                try {
+                    $dueDate = Carbon::createFromFormat($dateFormat, $request->due_date);
+                } catch (\Exception $e1) {
+                    try {
+                        $timeFormat = (company()->time_format == 'h:i A') ? 'h:i A' : ((company()->time_format == 'h:i a') ? 'h:i a' : 'H:i');
+                        $dueDate = Carbon::createFromFormat($dateFormat . ' ' . $timeFormat, $request->due_date);
+                    } catch (\Exception $e2) {
+                        $dueDate = Carbon::parse($request->due_date);
+                    }
+                }
+            } catch (\Exception $e) {
+                $dueDate = Carbon::parse($request->due_date);
+            }
+        }
+        
+        try {
+            $dateFormat = company()->date_format;
+            try {
+                $task->start_date = Carbon::createFromFormat($dateFormat, $request->start_date);
+            } catch (\Exception $e1) {
+                try {
+                    $timeFormat = (company()->time_format == 'h:i A') ? 'h:i A' : ((company()->time_format == 'h:i a') ? 'h:i a' : 'H:i');
+                    $task->start_date = Carbon::createFromFormat($dateFormat . ' ' . $timeFormat, $request->start_date);
+                } catch (\Exception $e2) {
+                    $task->start_date = Carbon::parse($request->start_date);
+                }
+            }
+        } catch (\Exception $e) {
+            $task->start_date = Carbon::parse($request->start_date);
+        }
+        
         $task->due_date = $dueDate;
         $task->project_id = $request->project_id;
         $task->task_category_id = $request->category_id;
@@ -787,10 +822,45 @@ class TaskController extends AccountBaseController
             )
         );
 
-        $dueDate = ($request->has('without_duedate')) ? null : Carbon::createFromFormat(company()->date_format, $request->due_date);
+        if ($request->has('without_duedate')) {
+            $dueDate = null;
+        } else {
+            try {
+                $dateFormat = company()->date_format;
+                try {
+                    $dueDate = Carbon::createFromFormat($dateFormat, $request->due_date);
+                } catch (\Exception $e1) {
+                    try {
+                        $timeFormat = (company()->time_format == 'h:i A') ? 'h:i A' : ((company()->time_format == 'h:i a') ? 'h:i a' : 'H:i');
+                        $dueDate = Carbon::createFromFormat($dateFormat . ' ' . $timeFormat, $request->due_date);
+                    } catch (\Exception $e2) {
+                        $dueDate = Carbon::parse($request->due_date);
+                    }
+                }
+            } catch (\Exception $e) {
+                $dueDate = Carbon::parse($request->due_date);
+            }
+        }
+        
         $task->heading = $request->heading;
         $task->description = trim_editor($request->description);
-        $task->start_date = Carbon::createFromFormat(company()->date_format, $request->start_date);
+        
+        try {
+            $dateFormat = company()->date_format;
+            try {
+                $task->start_date = Carbon::createFromFormat($dateFormat, $request->start_date);
+            } catch (\Exception $e1) {
+                try {
+                    $timeFormat = (company()->time_format == 'h:i A') ? 'h:i A' : ((company()->time_format == 'h:i a') ? 'h:i a' : 'H:i');
+                    $task->start_date = Carbon::createFromFormat($dateFormat . ' ' . $timeFormat, $request->start_date);
+                } catch (\Exception $e2) {
+                    $task->start_date = Carbon::parse($request->start_date);
+                }
+            }
+        } catch (\Exception $e) {
+            $task->start_date = Carbon::parse($request->start_date);
+        }
+        
         $task->due_date = $dueDate;
         $task->task_category_id = $request->category_id;
         $task->priority = $request->priority;

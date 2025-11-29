@@ -287,10 +287,22 @@ class User extends BaseModel implements AuthenticatableContract, AuthorizableCon
 
         if ($this->image) {
             $imagePath = $this->image;
+            
             if (str_contains($imagePath, 'user-uploads/avatar/')) {
                 $imagePath = str_replace('user-uploads/avatar/', '', $imagePath);
             }
-            return asset_url_local_s3('avatar/' . $imagePath);
+            
+            if (str_contains($imagePath, 'user-uploads/')) {
+                $imagePath = str_replace('user-uploads/', '', $imagePath);
+            }
+            
+            if (str_contains($imagePath, 'avatar/')) {
+                $imagePath = str_replace('avatar/', '', $imagePath);
+            }
+
+            if (!empty($imagePath)) {
+                return asset_url_local_s3('avatar/' . $imagePath);
+            }
         }
 
         return asset('img/gravatar.png');
@@ -302,10 +314,22 @@ class User extends BaseModel implements AuthenticatableContract, AuthorizableCon
             get: function () {
                 if ($this->image) {
                     $imagePath = $this->image;
+                    
                     if (str_contains($imagePath, 'user-uploads/avatar/')) {
                         $imagePath = str_replace('user-uploads/avatar/', '', $imagePath);
                     }
-                    return $this->generateMaskedImageAppUrl('avatar/' . $imagePath);
+                    
+                    if (str_contains($imagePath, 'user-uploads/')) {
+                        $imagePath = str_replace('user-uploads/', '', $imagePath);
+                    }
+                    
+                    if (str_contains($imagePath, 'avatar/')) {
+                        $imagePath = str_replace('avatar/', '', $imagePath);
+                    }
+
+                    if (!empty($imagePath)) {
+                        return $this->generateMaskedImageAppUrl('avatar/' . $imagePath);
+                    }
                 }
                 return asset('img/gravatar.png');
             },

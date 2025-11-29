@@ -94,17 +94,17 @@
                     @endif
 
                     <div class="col-md-5 col-lg-3">
-                        <x-forms.datepicker fieldId="task_start_date" fieldRequired="true"
+                        <x-forms.datetimepicker fieldId="task_start_date" fieldRequired="true"
                                             :fieldLabel="__('modules.projects.startDate')" fieldName="start_date"
-                                            :fieldValue="(($task) ? $task->start_date->format(company()->date_format) : now(company()->timezone)->translatedFormat(company()->date_format))"
+                                            :fieldValue="(($task && $task->start_date) ? $task->start_date->format('Y-m-d H:i') : now(company()->timezone)->format('Y-m-d H:i'))"
                                             :fieldPlaceholder="__('placeholders.date')"/>
                     </div>
 
                     <div class="col-md-5 col-lg-3 dueDateBox"
                          @if($task && is_null($task->due_date)) style="display: none" @endif>
-                        <x-forms.datepicker fieldId="due_date" fieldRequired="true" :fieldLabel="__('app.dueDate')"
+                        <x-forms.datetimepicker fieldId="due_date" fieldRequired="true" :fieldLabel="__('app.dueDate')"
                                 fieldName="due_date" :fieldPlaceholder="__('placeholders.date')"
-                                :fieldValue="(($task && $task->due_date) ? $task->due_date->format(company()->date_format) : now(company()->timezone)->translatedFormat(company()->date_format))"/>
+                                :fieldValue="(($task && $task->due_date) ? $task->due_date->format('Y-m-d H:i') : now(company()->timezone)->format('Y-m-d H:i'))"/>
                     </div>
                     <div class="col-md-2 col-lg-2 pt-5">
                         <x-forms.checkbox class="mr-0 mr-lg-2 mr-md-2" :checked="$task ? is_null($task->due_date) : ''"
@@ -395,13 +395,13 @@
                                     @if ($projectID)
                                         @foreach ($dependantTasks as $dependantTask)
                                         <option value="{{ $dependantTask->id }}">{{ $dependantTask->heading }} ( @lang('app.dueDate'):
-                                        @if(!is_null($dependantTask->due_date)) {{ $dependantTask->due_date->translatedFormat(company()->date_format) }} ) @else - @endif
+                                        @if(!is_null($dependantTask->due_date)) {{ $dependantTask->due_date->translatedFormat(company()->date_format . ' ' . company()->time_format) }} ) @else - @endif
                                         </option>
                                         @endforeach
                                     @else
                                         @foreach ($allTasks as $item)
                                         <option value="{{ $item->id }}">{{ $item->heading }} ( @lang('app.dueDate'):
-                                            @if(!is_null($item->due_date)) {{ $item->due_date->translatedFormat(company()->date_format) }} ) @else - @endif
+                                            @if(!is_null($item->due_date)) {{ $item->due_date->translatedFormat(company()->date_format . ' ' . company()->time_format) }} ) @else - @endif
                                         </option>
                                         @endforeach
                                     @endif
@@ -787,6 +787,10 @@
             let note = document.getElementById('description').children[0].innerHTML;
             document.getElementById('description-text').value = note;
 
+            if (typeof normalizeAllDateTimePickers === 'function') {
+                normalizeAllDateTimePickers();
+            }
+
             const url = "{{ route('tasks.store') }}?taskId={{$task ? $task->id : ''}}&add_more=true";
             var data = $('#save-task-data-form').serialize() + '&add_more=true';
 
@@ -801,6 +805,10 @@
                             return $(this).attr('data-id')
                         }).get();
             $('#mentionUserId').val(mention_user_id.join(','));
+
+            if (typeof normalizeAllDateTimePickers === 'function') {
+                normalizeAllDateTimePickers();
+            }
 
             const url = "{{ route('tasks.store') }}?taskId={{$task ? $task->id : ''}}";
             var taskData = $('#save-task-data-form').serialize();
@@ -843,6 +851,11 @@
                                 $('#add_more').val(false);
                             }
 
+                            if (typeof initAllDateTimePickers === 'function') {
+                                setTimeout(function() {
+                                    initAllDateTimePickers();
+                                }, 300);
+                            }
 
                         } else {
                             window.location.href = response.redirectUrl;

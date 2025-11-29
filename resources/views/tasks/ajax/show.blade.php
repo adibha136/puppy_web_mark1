@@ -417,7 +417,7 @@
                         </p>
                         <p class="mb-0 text-dark-grey w-50 f-14">
                             @if(!is_null($task->start_date))
-                                {{ $task->start_date->translatedFormat(company()->date_format) }}
+                                {{ $task->start_date->translatedFormat(company()->date_format . ' ' . company()->time_format) }}
                             @else
                                 --
                             @endif
@@ -431,7 +431,7 @@
                         </p>
                         <p class="mb-0 text-dark-grey w-50 f-14">
                             @if(!is_null($task->due_date))
-                                {{ $task->due_date->translatedFormat(company()->date_format) }}
+                                {{ $task->due_date->translatedFormat(company()->date_format . ' ' . company()->time_format) }}
                             @else
                                 --
                             @endif

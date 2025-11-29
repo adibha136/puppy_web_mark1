@@ -36,6 +36,16 @@ class UpdateRequest extends FormRequest
             $rules['beam_secret'] = 'required';
         }
 
+        if (request()->get('firebase_push_status') == 'active') {
+            $rules['firebase_project_id'] = 'required|string';
+            $rules['firebase_server_key'] = ['required', 'string', function ($attribute, $value, $fail) {
+                $decoded = json_decode($value, true);
+                if (!$decoded || !isset($decoded['private_key']) || !isset($decoded['client_email'])) {
+                    $fail('The Firebase Service Account JSON is invalid. It must contain private_key and client_email.');
+                }
+            }];
+        }
+
         return $rules;
     }
 

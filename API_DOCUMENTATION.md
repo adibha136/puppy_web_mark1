@@ -10,10 +10,16 @@ This document outlines the API endpoints for the Laravel CRM project.
 **Request Body:**
 ```json
 {
-  "username": "user@example.com", // Can be email or username
-  "password": "password123"
+  "username": "user@example.com",
+  "password": "password123",
+  "fcm_token": "fcm-device-token",
+  "device_type": "android"
 }
 ```
+**Notes:**
+- `fcm_token` is required whenever `device_type` is `mobile`, `ios`, or `android`; it remains optional for `web` logins.
+- `device_type` defaults to `web` when omitted and accepts `web`, `mobile`, `ios`, or `android`.
+
 **Response:**
 ```json
 {
@@ -40,11 +46,72 @@ This document outlines the API endpoints for the Laravel CRM project.
 **Request Body:**
 ```json
 {
-  "access_token": "eyJ0eXAiOiJKV1QiLCJhbG..."
+  "access_token": "eyJ0eXAiOiJKV1QiLCJhbG...",
+  "fcm_token": "fcm-device-token",
+  "device_type": "ios"
+}
+```
+**Notes:**
+- `fcm_token` is required whenever `device_type` is `mobile`, `ios`, or `android`; optional for `web` clients.
+- `device_type` accepts `web`, `mobile`, `ios`, or `android`.
+
+**Response:**
+Same as Login response.
+
+### Device Tokens
+
+#### Register Device Token
+**Endpoint:** `POST /api/device-tokens`
+**Headers:** `Authorization: Bearer <token>`
+**Request Body:**
+```json
+{
+  "fcm_token": "fcm-device-token",
+  "device_type": "android"
 }
 ```
 **Response:**
-Same as Login response.
+```json
+{
+  "message": "Device token registered successfully"
+}
+```
+
+#### Remove Device Token
+**Endpoint:** `DELETE /api/device-tokens`
+**Headers:** `Authorization: Bearer <token>`
+**Request Body:**
+```json
+{
+  "fcm_token": "fcm-device-token"
+}
+```
+**Response:**
+```json
+{
+  "message": "Device token removed successfully"
+}
+```
+
+#### List Device Tokens
+**Endpoint:** `GET /api/device-tokens`
+**Headers:** `Authorization: Bearer <token>`
+**Response:**
+```json
+[
+  {
+    "id": 1,
+    "device_type": "android",
+    "created_at": "2025-11-27T06:00:00Z",
+    "updated_at": "2025-11-27T06:00:00Z"
+  }
+]
+```
+
+**Notes:**
+- Device tokens are also stored automatically when `fcm_token` is provided during login, Microsoft login, or two-factor verification.
+- Mobile apps must call `POST /api/device-tokens` whenever Firebase issues a new token (initial retrieval or refresh) to keep the server in sync.
+- Use these endpoints to manage additional devices or clean up stale tokens.
 
 ### Mobile Microsoft OAuth Login
 
@@ -196,6 +263,40 @@ Same as Login response.
     "status": "success",
     "message": "Client created successfully",
     "data": { ...client_object... }
+}
+```
+
+### Get Client Details
+**Endpoint:** `GET /api/clients/{id}/details`
+**Description:** Retrieves comprehensive details about a specific client, including contact information, company details, statistics, and recent activity.
+**Headers:** `Authorization: Bearer <token>`
+**URL Parameters:** `id` (Client user ID)
+**Response:**
+```json
+{
+    "status": "success",
+    "message": "Client details retrieved successfully",
+    "data": {
+        "id": 1,
+        "name": "John Doe",
+        "email": "john@example.com",
+        "mobile": "+1234567890",
+        "company": {
+            "id": 1,
+            "name": "Company Name"
+        },
+        "client_details": {
+            "company_name": "Client Company",
+            "address": "123 Business St",
+            "website": "https://example.com"
+        },
+        "statistics": {
+            "total_projects": 5,
+            "active_projects": 3,
+            "total_invoices": 12,
+            "total_tasks": 25
+        }
+    }
 }
 ```
 

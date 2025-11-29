@@ -1,0 +1,331 @@
+{
+  "info": {
+    "name": "Leave Details API",
+    "description": "Complete collection for testing GET /api/leaves/{id} endpoint",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "leave-details-api",
+    "version": "1.0.0"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login - Get Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('access_token', jsonData.data.access_token);",
+                  "    pm.environment.set('user_id', jsonData.data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave Details API Tests",
+      "item": [
+        {
+          "name": "Test 1: Retrieve Pending Leave Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/leaves/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "leaves", "1"]
+            },
+            "description": "Retrieve a pending leave request with minimal fields"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {token}"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/leaves/1",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "leaves", "1"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Leave retrieved successfully\",\n  \"data\": {\n    \"id\": 1,\n    \"user_id\": 2,\n    \"leave_type_id\": 1,\n    \"duration\": \"full day\",\n    \"leave_date\": \"2025-01-20\",\n    \"reason\": \"Personal vacation\",\n    \"status\": \"pending\",\n    \"reject_reason\": null,\n    \"approve_reason\": null,\n    \"paid\": true,\n    \"half_day_type\": null,\n    \"count\": 1,\n    \"approved_at\": null,\n    \"created_at\": \"2025-01-15T09:00:00Z\",\n    \"updated_at\": \"2025-01-15T09:00:00Z\",\n    \"user\": {\n      \"id\": 2,\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\"\n    },\n    \"type\": {\n      \"id\": 1,\n      \"type_name\": \"Annual Leave\",\n      \"days\": 20\n    },\n    \"files\": [],\n    \"approvedBy\": null\n  }\n}\n"
+            }
+          ]
+        },
+        {
+          "name": "Test 2: Retrieve Approved Leave with Approval Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/leaves/2",
+              "host": ["{{base_url}}"],
+              "path": ["api", "leaves", "2"]
+            },
+            "description": "Retrieve an approved leave with approval details and approver info"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {token}"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/leaves/2",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "leaves", "2"]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"status\": \"success\",\n  \"message\": \"Leave retrieved successfully\",\n  \"data\": {\n    \"id\": 2,\n    \"user_id\": 2,\n    \"leave_type_id\": 1,\n    \"duration\": \"full day\",\n    \"leave_date\": \"2025-01-20\",\n    \"reason\": \"Personal vacation\",\n    \"status\": \"approved\",\n    \"reject_reason\": null,\n    \"approve_reason\": \"Approved for vacation\",\n    \"paid\": true,\n    \"half_day_type\": null,\n    \"count\": 1,\n    \"approved_at\": \"2025-01-15T10:00:00Z\",\n    \"created_at\": \"2025-01-15T09:00:00Z\",\n    \"updated_at\": \"2025-01-15T10:00:00Z\",\n    \"user\": {\n      \"id\": 2,\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\"\n    },\n    \"type\": {\n      \"id\": 1,\n      \"type_name\": \"Annual Leave\",\n      \"days\": 20\n    },\n    \"files\": [\n      {\n        \"id\": 1,\n        \"file_name\": \"doctor_note.pdf\",\n        \"file_size\": 102400,\n        \"created_at\": \"2025-01-15T09:05:00Z\"\n      }\n    ],\n    \"approvedBy\": {\n      \"id\": 1,\n      \"name\": \"Admin User\"\n    }\n  }\n}\n"
+            }
+          ]
+        },
+        {
+          "name": "Test 3: Retrieve Rejected Leave with Rejection Reason",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/leaves/3",
+              "host": ["{{base_url}}"],
+              "path": ["api", "leaves", "3"]
+            },
+            "description": "Retrieve a rejected leave request with rejection reason"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {token}"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/leaves/3",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "leaves", "3"]
+                }
+              },
+              "status": "OK",
+              "code": 200,\n              \"body\": \"{\n  \\\"status\\\": \\\"success\\\",\n  \\\"message\\\": \\\"Leave retrieved successfully\\\",\n  \\\"data\\\": {\n    \\\"id\\\": 3,\n    \\\"user_id\\\": 2,\n    \\\"leave_type_id\\\": 2,\n    \\\"duration\\\": \\\"half day\\\",\n    \\\"leave_date\\\": \\\"2025-01-25\\\",\n    \\\"reason\\\": \\\"Personal appointment\\\",\n    \\\"status\\\": \\\"rejected\\\",\n    \\\"reject_reason\\\": \\\"Cannot approve at this time due to project deadline\\\",\n    \\\"approve_reason\\\": null,\n    \\\"paid\\\": false,\n    \\\"half_day_type\\\": \\\"first_half\\\",\n    \\\"count\\\": 0.5,\n    \\\"approved_at\\\": null,\n    \\\"created_at\\\": \\\"2025-01-14T14:30:00Z\\\",\n    \\\"updated_at\\\": \\\"2025-01-15T11:00:00Z\\\",\n    \\\"user\\\": {\n      \\\"id\\\": 2,\n      \\\"name\\\": \\\"John Doe\\\",\n      \\\"email\\\": \\\"john@example.com\\\"\n    },\n    \\\"type\\\": {\n      \\\"id\\\": 2,\n      \\\"type_name\\\": \\\"Sick Leave\\\",\n      \\\"days\\\": 10\n    },\n    \\\"files\\\": [],\n    \\\"approvedBy\\\": null\n  }\n}\n\"\n            }\n          ]\n        },\n        {\n          "name": "Test 4: Retrieve Leave with Multiple Files",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/leaves/4",
+              "host": ["{{base_url}}"],
+              "path": ["api", "leaves", "4"]
+            },
+            "description": "Retrieve a leave with multiple attached files"
+          }
+        },
+        {
+          "name": "Test 5: Non-Existent Leave (404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/leaves/999999",
+              "host": ["{{base_url}}"],
+              "path": ["api", "leaves", "999999"]
+            },
+            "description": "Try to retrieve a non-existent leave"
+          },
+          "response": [
+            {
+              "name": "Not Found Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {token}"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/leaves/999999",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "leaves", "999999"]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "body": "{\n  \\\"status\\\": \\\"error\\\",\n  \\\"message\\\": \\\"Leave not found\\\"\n}\n"
+            }
+          ]
+        },
+        {
+          "name": "Test 6: Unauthenticated Request (401)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/leaves/1",
+              "host": ["{{base_url}}"],
+              "path": ["api", "leaves", "1"]
+            },
+            "description": "Try to access without authentication token"
+          },
+          "response": [
+            {
+              "name": "Unauthorized Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/leaves/1",
+                  "host": ["{{base_url}}"],
+                  "path": ["api", "leaves", "1"]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "body": "{\n  \\\"success\\\": false,\n  \\\"message\\\": \\\"Token not provided.\\\"\n}\n"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

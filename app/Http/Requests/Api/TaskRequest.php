@@ -16,6 +16,25 @@ class TaskRequest extends FormRequest
         return true;
     }
 
+    public function all($keys = null)
+    {
+        $data = parent::all($keys);
+
+        if (isset($data['category_id']) && !isset($data['task_category_id'])) {
+            $data['task_category_id'] = $data['category_id'];
+        }
+
+        if (isset($data['assigned_to']) && !isset($data['users'])) {
+            $data['users'] = $data['assigned_to'];
+        }
+
+        if (isset($data['status']) && $data['status'] === 'incomplete') {
+            $data['status'] = 'todo';
+        }
+
+        return $data;
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -27,9 +46,9 @@ class TaskRequest extends FormRequest
             'heading' => 'required|string|max:255',
             'description' => 'nullable|string',
             'project_id' => 'required|exists:projects,id',
-            'task_category_id' => 'nullable|exists:task_categories,id',
-            'start_date' => 'nullable|date',
-            'due_date' => 'nullable|date|after_or_equal:start_date',
+            'task_category_id' => 'nullable|integer',
+            'start_date' => 'nullable|string',
+            'due_date' => 'nullable|string',
             'priority' => 'required|string|in:low,medium,high,urgent',
             'status' => 'required|string|in:todo,in progress,review,testing,completed',
             'board_column_id' => 'nullable|exists:taskboard_columns,id',
@@ -43,13 +62,6 @@ class TaskRequest extends FormRequest
             'labels' => 'nullable|array',
             'labels.*' => 'exists:task_label_lists,id',
         ];
-
-        // For update requests, make heading unique except for the current task
-        if ($this->method() === 'PUT' || $this->method() === 'PATCH') {
-            // Note: Task heading doesn't have a unique constraint in the original model
-            // but if you want to add one, uncomment the following line:
-            // $rules['heading'] .= ',heading,' . $this->route('task');
-        }
 
         return $rules;
     }

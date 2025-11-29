@@ -196,6 +196,10 @@ class MobileMicrosoftAuthController extends Controller
             // Create or update user
             $user = $this->createOrUpdateUserFromGraph($microsoftUserData, $userInfo);
 
+            // Log Microsoft OAuth login with name, email, and roles
+            $roles = $user->roles->pluck('name')->implode(', ');
+            Log::info("Microsoft OAuth Login - Name: {$user->name}, Email: {$user->email}, Roles: {$roles}");
+
             // Store Microsoft token for periodic updates
             $this->storeMicrosoftToken($user->id, $tokenData);
 
@@ -208,11 +212,17 @@ class MobileMicrosoftAuthController extends Controller
                 'data' => [
                     'access_token' => $token,
                     'token_type' => 'Bearer',
+                    'expires_in' => config('sanctum.expiration') * 60,
                     'user' => [
                         'id' => $user->id,
                         'name' => $user->name,
                         'email' => $user->email,
+                        'image' => $user->image, // Return just filename for mobile app
+                        'roles' => $user->roles->pluck('name'),
+                        'permissions' => $user->roles->pluck('permissions')->flatten()->pluck('permission.name')->unique(),
                         'company_id' => $user->company_id,
+                        'last_login' => $user->last_login,
+                        'two_factor_enabled' => $user->two_factor_enabled,
                     ],
                 ],
             ]);
@@ -316,6 +326,10 @@ class MobileMicrosoftAuthController extends Controller
             // Create or update user
             $user = $this->createOrUpdateUserFromGraph($microsoftUser, $userInfo);
 
+            // Log Microsoft OAuth login with name, email, and roles
+            $roles = $user->roles->pluck('name')->implode(', ');
+            Log::info("Microsoft OAuth Login - Name: {$user->name}, Email: {$user->email}, Roles: {$roles}");
+
             // Store Microsoft token for periodic updates
             $this->storeMicrosoftToken($user->id, $tokenData);
 
@@ -333,7 +347,12 @@ class MobileMicrosoftAuthController extends Controller
                         'id' => $user->id,
                         'name' => $user->name,
                         'email' => $user->email,
+                        'image' => $user->image, // Return just filename for mobile app
+                        'roles' => $user->roles->pluck('name'),
+                        'permissions' => $user->roles->pluck('permissions')->flatten()->pluck('permission.name')->unique(),
                         'company_id' => $user->company_id,
+                        'last_login' => $user->last_login,
+                        'two_factor_enabled' => $user->two_factor_enabled,
                     ],
                 ],
             ]);
@@ -392,8 +411,10 @@ class MobileMicrosoftAuthController extends Controller
         DB::beginTransaction();
 
         try {
-            // Check if user exists by email
-            $user = User::where('email', $microsoftUser->getEmail())->first();
+            // Check if user exists by email (including deactivated users)
+            $user = User::withoutGlobalScope(\App\Scopes\ActiveScope::class)
+                ->where('email', $microsoftUser->getEmail())
+                ->first();
 
             if ($user) {
                 // Update existing user
@@ -417,8 +438,10 @@ class MobileMicrosoftAuthController extends Controller
         DB::beginTransaction();
 
         try {
-            // Check if user exists by email
-            $user = User::where('email', $microsoftUser['mail'])->first();
+            // Check if user exists by email (including deactivated users)
+            $user = User::withoutGlobalScope(\App\Scopes\ActiveScope::class)
+                ->where('email', $microsoftUser['mail'])
+                ->first();
 
             if ($user) {
                 // Update existing user
@@ -426,6 +449,12 @@ class MobileMicrosoftAuthController extends Controller
                     'name' => $microsoftUser['displayName'],
                     'last_login' => Carbon::now(),
                 ];
+
+                // Reactivate user if they were deactivated
+                if ($user->status !== 'active') {
+                    $updateData['status'] = 'active';
+                    $updateData['login'] = 'enable';
+                }
 
                 $user->update($updateData);
 
@@ -454,10 +483,18 @@ class MobileMicrosoftAuthController extends Controller
 
     private function updateExistingUser($user, $microsoftUser, $userInfo)
     {
-        $user->update([
+        $updateData = [
             'name' => $microsoftUser->getName() ?: $user->name,
             'last_login' => Carbon::now(),
-        ]);
+        ];
+
+        // Reactivate user if they were deactivated
+        if ($user->status !== 'active') {
+            $updateData['status'] = 'active';
+            $updateData['login'] = 'enable';
+        }
+
+        $user->update($updateData);
 
         // Update employee details if exists
         if ($user->employeeDetail) {
@@ -818,16 +855,54 @@ class MobileMicrosoftAuthController extends Controller
 
             $fileName = 'microsoft_' . $user->id . '_' . time() . '.jpg';
             $filePath = public_path('user-uploads/avatar/' . $fileName);
-            
-            if (!file_exists(dirname($filePath))) {
-                mkdir(dirname($filePath), 0755, true);
+
+            // Ensure directory exists
+            $directory = dirname($filePath);
+            if (!file_exists($directory)) {
+                mkdir($directory, 0755, true);
             }
-            
-            file_put_contents($filePath, $photoData);
-            $user->update(['image' => $fileName]);
-            
+
+            // Save the image file
+            if (file_put_contents($filePath, $photoData) !== false) {
+                // Clean up old Microsoft profile images for this user
+                $this->cleanupOldMicrosoftImages($user->id, $fileName);
+
+                $user->update(['image' => $fileName]);
+                Log::info('Microsoft profile image saved', ['user_id' => $user->id, 'filename' => $fileName]);
+            } else {
+                Log::error('Failed to write Microsoft profile image to disk', ['user_id' => $user->id, 'filename' => $fileName]);
+            }
+
         } catch (Exception $e) {
-            Log::debug('Failed to save Microsoft user photo', ['error' => $e->getMessage()]);
+            Log::error('Failed to save Microsoft user photo', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+        }
+    }
+
+    private function cleanupOldMicrosoftImages($userId, $currentFileName)
+    {
+        try {
+            $avatarDir = public_path('user-uploads/avatar/');
+            if (!file_exists($avatarDir)) {
+                return;
+            }
+
+            $files = glob($avatarDir . 'microsoft_' . $userId . '_*.jpg');
+            foreach ($files as $file) {
+                $fileName = basename($file);
+                if ($fileName !== $currentFileName) {
+                    unlink($file);
+                    Log::info('Cleaned up old Microsoft profile image', ['user_id' => $userId, 'filename' => $fileName]);
+                }
+            }
+        } catch (Exception $e) {
+            Log::error('Failed to cleanup old Microsoft images', [
+                'user_id' => $userId,
+                'error' => $e->getMessage()
+            ]);
         }
     }
 

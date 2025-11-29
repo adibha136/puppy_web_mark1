@@ -1,0 +1,15 @@
+.env
+.env.local
+.env.*.local
+storage/firebase-credentials.json
+storage/logs/
+node_modules/
+vendor/
+.DS_Store
+.idea/
+*.log
+*.swp
+*.swo
+*~
+.vscode/
+public/user-uploads/

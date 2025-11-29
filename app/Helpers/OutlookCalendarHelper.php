@@ -88,12 +88,43 @@ class OutlookCalendarHelper
 
             $config = self::getConfig();
             if (!$config) {
+                Log::error('Outlook Calendar configuration is missing');
                 return false;
             }
 
-            // Refresh token logic would go here
-            // For now, return false to indicate token refresh is needed
-            return false;
+            Log::info('Refreshing Outlook access token');
+
+            $refreshResponse = \Illuminate\Support\Facades\Http::asForm()->post(
+                "https://login.microsoftonline.com/{$config['tenant_id']}/oauth2/v2.0/token",
+                [
+                    'client_id' => $config['client_id'],
+                    'client_secret' => $config['client_secret'],
+                    'refresh_token' => $company->outlook_refresh_token,
+                    'grant_type' => 'refresh_token',
+                    'scope' => 'https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/User.Read',
+                ]
+            );
+
+            if (!$refreshResponse->successful()) {
+                Log::error('Outlook token refresh failed', [
+                    'status' => $refreshResponse->status(),
+                    'body' => $refreshResponse->body()
+                ]);
+                return false;
+            }
+
+            $tokenData = $refreshResponse->json();
+
+            // Update tokens in database
+            $company->outlook_access_token = $tokenData['access_token'];
+            if (isset($tokenData['refresh_token'])) {
+                $company->outlook_refresh_token = $tokenData['refresh_token'];
+            }
+            $company->outlook_token_expires_at = Carbon::now()->addSeconds($tokenData['expires_in']);
+            $company->save();
+
+            Log::info('Outlook access token refreshed successfully');
+            return true;
             
         } catch (Exception $e) {
             Log::error('Failed to refresh Outlook token: ' . $e->getMessage());
@@ -107,6 +138,10 @@ class OutlookCalendarHelper
     public static function createEvent(array $eventData, $company = null): ?string
     {
         try {
+            if (!self::refreshTokenIfNeeded()) {
+                Log::warning('Could not refresh Outlook token before creating event');
+            }
+
             $client = self::getHttpClient($company);
             if (!$client) {
                 return null;

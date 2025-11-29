@@ -13,10 +13,10 @@
             <div class="col-sm-12">
                 <x-cards.data-row :label="__('app.title')" :value="$subTask->title"/>
                 <x-cards.data-row :label="__('app.startDate')"
-                                  :value="((!is_null($subTask->start_date)) ? $subTask->start_date->translatedFormat(company()->date_format) : '--')"
+                                  :value="((!is_null($subTask->start_date)) ? $subTask->start_date->translatedFormat(company()->date_format . ' ' . company()->time_format) : '--')"
                                   html="true"/>
                 <x-cards.data-row :label="__('app.dueDate')"
-                                  :value="((!is_null($subTask->due_date)) ? $subTask->due_date->translatedFormat(company()->date_format) : '--')"
+                                  :value="((!is_null($subTask->due_date)) ? $subTask->due_date->translatedFormat(company()->date_format . ' ' . company()->time_format) : '--')"
                                   html="true"/>
 
                 @if ($subTask->assigned_to)

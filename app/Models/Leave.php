@@ -80,6 +80,7 @@ class Leave extends BaseModel
 
     protected $casts = [
         'leave_date' => 'datetime',
+        'end_date' => 'datetime',
         'approved_at' => 'datetime',
     ];
     protected $guarded = ['id'];

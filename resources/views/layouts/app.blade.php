@@ -20,6 +20,9 @@
     <!-- TimePicker -->
     <link rel="stylesheet" href="{{ asset('vendor/css/bootstrap-timepicker.min.css') }}" defer="defer">
 
+    <!-- DateTime Picker -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tempusdominus-bootstrap-4/5.39.0/css/tempusdominus-bootstrap-4.min.css">
+
     <!-- Select Plugin -->
     <link rel="stylesheet" href="{{ asset('vendor/css/select2.min.css') }}" defer="defer">
 
@@ -126,8 +129,12 @@
     <script src="{{ asset('vendor/jquery/modernizr.min.js') }}"></script>
     <script src="{{ asset('vendor/jquery/bootstrap-colorpicker.js') }}"></script>
 
+    {{-- DateTime Picker - Moment.js (must load before Tempusdominus) --}}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tempusdominus-bootstrap-4/5.39.0/js/tempusdominus-bootstrap-4.min.js"></script>
+
     {{-- Timepicker --}}
-    <script src="{{ asset('vendor/jquery/bootstrap-timepicker.min.js') }}" defer="defer"></script>
+    <script src="{{ asset('vendor/jquery/bootstrap-timepicker.min.js') }}"></script>
 
     @includeif('sections.push-setting-include')
 
@@ -292,12 +299,35 @@
 @stack('scripts')
 
 <script>
+    window.debugDateTimePicker = function() {
+        console.log('=== DateTime Picker Debug Info ===');
+        console.log('moment.js available:', typeof moment !== 'undefined');
+        console.log('jQuery available:', typeof jQuery !== 'undefined');
+        console.log('jQuery.fn.datetimepicker available:', typeof jQuery !== 'undefined' && typeof jQuery.fn.datetimepicker !== 'undefined');
+        console.log('initAllDateTimePickers available:', typeof initAllDateTimePickers !== 'undefined');
+        
+        const pickers = document.querySelectorAll('.datetimepicker');
+        console.log('Found ' + pickers.length + ' datetimepicker elements');
+        
+        pickers.forEach(function(el, idx) {
+            const $el = jQuery(el);
+            const fieldId = el.id.replace('group-', '');
+            const hasPlugin = $el.data('DateTimePicker') !== undefined;
+            console.log('Picker ' + idx + ' (ID: ' + fieldId + ') - Plugin initialized:', hasPlugin);
+        });
+        console.log('================================');
+    };
+</script>
+
+<script>
     $(window).on('load', function () {
         // Animate loader off screen
         init();
         $(".preloader-container").fadeOut("slow", function () {
             $(this).removeClass("d-flex");
         });
+        
+        window.debugDateTimePicker();
     });
 
     $('body').on('click', '.view-notification', function (event) {

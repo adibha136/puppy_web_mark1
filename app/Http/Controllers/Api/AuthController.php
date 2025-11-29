@@ -7,10 +7,12 @@ use App\Models\User;
 use App\Models\Role;
 use App\Models\Permission;
 use App\Models\RoleUser;
+use App\Models\DeviceToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Validator as ValidationValidator;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Carbon\Carbon;
@@ -47,14 +49,23 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'email' => 'required|string',
             'password' => 'required|string|min:6',
+            'fcm_token' => 'nullable|string',
+            'device_type' => 'nullable|string|in:web,mobile,ios,android',
         ]);
+
+        $this->enforceMobileDeviceTokenRequirement($validator, $request);
 
         if ($validator->fails()) {
             return response()->json($validator->errors(), 422);
         }
 
         // Check if user exists and is active
-        $user = User::where('email', $request->email)
+        $user = User::where(function($query) use ($request) {
+                $query->where('email', $request->email)
+                      ->orWhereHas('employeeDetail', function($q) use ($request) {
+                          $q->where('employee_id', $request->email);
+                      });
+            })
             ->where('status', 'active')
             ->where('login', 'enable')
             ->first();
@@ -83,6 +94,12 @@ class AuthController extends Controller
                 'user_id' => $user->id,
             ], 200);
         }
+
+        // Log user login with name, email, and roles
+        $roles = $user->roles->pluck('name')->implode(', ');
+        \Log::info("User Login - Name: {$user->name}, Email: {$user->email}, Roles: {$roles}");
+
+        $this->storeDeviceToken($user, $request->fcm_token ?? null, $request->device_type ?? null);
 
         return $this->createToken($user);
     }
@@ -146,7 +163,11 @@ class AuthController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'access_token' => 'required|string',
+            'fcm_token' => 'nullable|string',
+            'device_type' => 'nullable|string|in:web,mobile,ios,android',
         ]);
+
+        $this->enforceMobileDeviceTokenRequirement($validator, $request);
 
         if ($validator->fails()) {
             return response()->json($validator->errors(), 422);
@@ -195,6 +216,8 @@ class AuthController extends Controller
                 $this->saveMicrosoftUserPhoto($user, $photo);
             }
 
+            $this->storeDeviceToken($user, $request->fcm_token ?? null, $request->device_type ?? null);
+
             return $this->createToken($user);
         } catch (\Exception $e) {
             return response()->json([
@@ -214,7 +237,11 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'user_id' => 'required|exists:users,id',
             'code' => 'required|string|size:6',
+            'fcm_token' => 'nullable|string',
+            'device_type' => 'nullable|string|in:web,mobile,ios,android',
         ]);
+
+        $this->enforceMobileDeviceTokenRequirement($validator, $request);
 
         if ($validator->fails()) {
             return response()->json($validator->errors(), 422);
@@ -233,6 +260,8 @@ class AuthController extends Controller
         if ($request->code === $user->two_factor_code) {
             // Reset codes
             $user->resetTwoFactorCode();
+
+            $this->storeDeviceToken($user, $request->fcm_token ?? null, $request->device_type ?? null);
 
             return $this->createToken($user);
         }
@@ -336,6 +365,38 @@ class AuthController extends Controller
         ]);
     }
 
+    private function enforceMobileDeviceTokenRequirement(ValidationValidator $validator, Request $request): void
+    {
+        $validator->after(function (ValidationValidator $validator) use ($request) {
+            if ($this->requiresFcmToken($request->input('device_type')) && !$request->filled('fcm_token')) {
+                $validator->errors()->add('fcm_token', 'The fcm token field is required when device_type is mobile, ios, or android.');
+            }
+        });
+    }
+
+    private function requiresFcmToken(?string $deviceType): bool
+    {
+        return in_array($deviceType, ['mobile', 'ios', 'android'], true);
+    }
+
+    private function storeDeviceToken(User $user, ?string $token = null, ?string $deviceType = null): void
+    {
+        if (!$token) {
+            return;
+        }
+
+        DeviceToken::updateOrCreate(
+            [
+                'user_id' => $user->id,
+                'fcm_token' => $token,
+            ],
+            [
+                'device_type' => $deviceType ?? 'web',
+                'is_active' => true,
+            ]
+        );
+    }
+
     /**
      * Get user menu based on permissions
      *
@@ -417,7 +478,7 @@ class AuthController extends Controller
                     'email' => $user->email,
                     'image' => $user->image_url,
                     'roles' => $user->roles->pluck('name'),
-                    'permissions' => $user->roles->pluck('permissions')->flatten()->pluck('name')->unique(),
+                    'permissions' => $user->roles->pluck('permissions')->flatten()->pluck('permission.name')->unique(),
                     'company_id' => $user->company_id,
                     'last_login' => $user->last_login,
                     'two_factor_enabled' => $user->two_factor_enabled,

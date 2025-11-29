@@ -180,6 +180,7 @@ class ProjectGeolocationController extends Controller
                         })->with(['files', 'timeLogs' => function($timeLogQuery) use ($user) {
                             $timeLogQuery->where('user_id', $user->id)
                                         ->whereNotNull('end_time')
+                                        ->with('breaks')
                                         ->latest();
                         }]);
                     }, 'members' => function($memberQuery) {
@@ -229,7 +230,7 @@ class ProjectGeolocationController extends Controller
                         foreach ($task->timeLogs as $timeLog) {
                             if ($timeLog->end_time && $timeLog->start_time) {
                                 $grossMinutes = $timeLog->start_time->diffInMinutes($timeLog->end_time);
-                                $breakMinutes = $timeLog->breaks->sum('total_minutes');
+                                $breakMinutes = ($timeLog->breaks && $timeLog->breaks->count() > 0) ? $timeLog->breaks->sum('total_minutes') : 0;
                                 $totalTimeSpent += max(0, $grossMinutes - $breakMinutes);
 
                                 if (!$lastActivity || $timeLog->end_time > $lastActivity) {

@@ -18,6 +18,7 @@ use App\Models\SubTask;
 use App\Models\TaskComment;
 use App\Models\TaskNote;
 use App\Models\TaskHistory;
+use App\Models\Attendance;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,10 +42,10 @@ class TaskController extends Controller
                 'category:id,category_name',
                 'boardColumn:id,column_name,label_color',
                 'milestone:id,milestone_title as title',
-                'users:id,name,email,image',
+                'users:id,name,email,image,designation,phone',
                 'labels:id,label_name,color',
-                'createBy:id,name,email',
-                'addedByUser:id,name,email',
+                'createBy:id,name,email,image,designation',
+                'addedByUser:id,name,email,image,designation',
             ]);
 
             // Filter by project
@@ -155,6 +156,58 @@ class TaskController extends Controller
             $user = Auth::user();
             $data = $request->except('users', 'labels');
 
+            // Normalize datetime fields
+            if (!empty($data['start_date'])) {
+                try {
+                    $dateStr = trim($data['start_date']);
+                    $date = null;
+                    
+                    $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y'];
+                    foreach ($formats as $format) {
+                        try {
+                            $date = Carbon::createFromFormat($format, $dateStr);
+                            break;
+                        } catch (\Exception $e) {
+                            continue;
+                        }
+                    }
+                    
+                    if (!$date) {
+                        $date = Carbon::parse($dateStr);
+                    }
+                    
+                    $data['start_date'] = $date;
+                } catch (\Exception $e) {
+                    Log::warning('Could not parse start_date: ' . ($data['start_date'] ?? 'empty'));
+                    unset($data['start_date']);
+                }
+            }
+            if (!empty($data['due_date'])) {
+                try {
+                    $dateStr = trim($data['due_date']);
+                    $date = null;
+                    
+                    $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y'];
+                    foreach ($formats as $format) {
+                        try {
+                            $date = Carbon::createFromFormat($format, $dateStr);
+                            break;
+                        } catch (\Exception $e) {
+                            continue;
+                        }
+                    }
+                    
+                    if (!$date) {
+                        $date = Carbon::parse($dateStr);
+                    }
+                    
+                    $data['due_date'] = $date;
+                } catch (\Exception $e) {
+                    Log::warning('Could not parse due_date: ' . ($data['due_date'] ?? 'empty'));
+                    unset($data['due_date']);
+                }
+            }
+
             // Add user_id if not present
             if (!isset($data['added_by'])) {
                 $data['added_by'] = $user->id;
@@ -209,10 +262,10 @@ class TaskController extends Controller
                 'category:id,category_name',
                 'boardColumn:id,column_name,label_color',
                 'milestone:id,milestone_title as title',
-                'users:id,name,email,image',
+                'users:id,name,email,image,designation,phone',
                 'labels:id,label_name,color',
-                'createBy:id,name,email',
-                'addedByUser:id,name,email',
+                'createBy:id,name,email,image,designation',
+                'addedByUser:id,name,email,image,designation',
             ]);
 
             return response()->json([
@@ -247,12 +300,12 @@ class TaskController extends Controller
                 'category:id,category_name',
                 'boardColumn:id,column_name,label_color',
                 'milestone:id,milestone_title as title,end_date as deadline',
-                'users:id,name,email,image,designation',
+                'users:id,name,email,image,designation,phone',
                 'labels:id,label_name,color',
-                'createBy:id,name,email',
-                'addedByUser:id,name,email',
+                'createBy:id,name,email,image,designation',
+                'addedByUser:id,name,email,image,designation',
                 'subtasks:id,title,description,status,due_date,start_date,created_at,assigned_to,completed_on',
-                'subtasks.assignedTo:id,name,email,image,image_url',
+                'subtasks.assignedTo:id,name,email,image,designation,phone',
                 'subtasks.files:id,sub_task_id,filename,hashname,size,created_at,user_id',
                 'subtasks.files.user:id,name',
                 'comments:id,comment,created_at,updated_by',
@@ -261,8 +314,14 @@ class TaskController extends Controller
                 'notes.addedBy:id,name,email,image',
                 'files:id,filename,hashname,size,extension,created_at,added_by',
                 'files.addedBy:id,name',
+            ])->select([
+                'id', 'heading', 'description', 'project_id', 'task_category_id', 'start_date', 'due_date',
+                'priority', 'status', 'board_column_id', 'column_priority', 'milestone_id', 'is_private',
+                'billable', 'estimate_hours', 'estimate_minutes', 'completed_on', 'created_by', 'added_by',
+                'last_updated_by', 'created_at', 'updated_at', 'company_id', 'deleted_at', 'task_short_code',
+                'client_signature', 'signature_data', 'signature_image', 'latitude', 'longitude', 'location_required'
             ])->with(['timeLogged' => function ($query) {
-                $query->with(['user:id,name,email,image_url', 'breaks', 'activeBreak']);
+                $query->with(['user:id,name,email,image,designation,phone', 'breaks', 'activeBreak']);
             }])->findOrFail($id);
 
             // Check if user has permission to view this task
@@ -313,6 +372,58 @@ class TaskController extends Controller
 
             $data = $request->except('users', 'labels');
 
+            // Normalize datetime fields
+            if (!empty($data['start_date'])) {
+                try {
+                    $dateStr = trim($data['start_date']);
+                    $date = null;
+                    
+                    $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y'];
+                    foreach ($formats as $format) {
+                        try {
+                            $date = Carbon::createFromFormat($format, $dateStr);
+                            break;
+                        } catch (\Exception $e) {
+                            continue;
+                        }
+                    }
+                    
+                    if (!$date) {
+                        $date = Carbon::parse($dateStr);
+                    }
+                    
+                    $data['start_date'] = $date;
+                } catch (\Exception $e) {
+                    Log::warning('Could not parse start_date: ' . ($data['start_date'] ?? 'empty'));
+                    unset($data['start_date']);
+                }
+            }
+            if (!empty($data['due_date'])) {
+                try {
+                    $dateStr = trim($data['due_date']);
+                    $date = null;
+                    
+                    $formats = ['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y'];
+                    foreach ($formats as $format) {
+                        try {
+                            $date = Carbon::createFromFormat($format, $dateStr);
+                            break;
+                        } catch (\Exception $e) {
+                            continue;
+                        }
+                    }
+                    
+                    if (!$date) {
+                        $date = Carbon::parse($dateStr);
+                    }
+                    
+                    $data['due_date'] = $date;
+                } catch (\Exception $e) {
+                    Log::warning('Could not parse due_date: ' . ($data['due_date'] ?? 'empty'));
+                    unset($data['due_date']);
+                }
+            }
+
             // Update task
             $task->update($data);
 
@@ -357,10 +468,10 @@ class TaskController extends Controller
                 'category:id,category_name',
                 'boardColumn:id,column_name,label_color',
                 'milestone:id,milestone_title as title',
-                'users:id,name,email,image',
+                'users:id,name,email,image,designation,phone',
                 'labels:id,label_name,color',
-                'createBy:id,name,email',
-                'addedByUser:id,name,email',
+                'createBy:id,name,email,image,designation',
+                'addedByUser:id,name,email,image,designation',
             ]);
 
             return response()->json([
@@ -603,10 +714,10 @@ class TaskController extends Controller
                 'category:id,category_name',
                 'boardColumn:id,column_name,label_color',
                 'milestone:id,milestone_title as title,end_date as deadline',
-                'users:id,name,email,image,designation',
+                'users:id,name,email,image,designation,phone',
                 'labels:id,label_name,color',
-                'createBy:id,name,email',
-                'addedByUser:id,name,email',
+                'createBy:id,name,email,image,designation',
+                'addedByUser:id,name,email,image,designation',
                 'subtasks:id,title,status',
                 'comments:id,comment,created_at,updated_by',
                 'files:id,filename,size',
@@ -1430,10 +1541,10 @@ class TaskController extends Controller
             'project_id' => $task->project_id,
             'project' => $task->project ? $task->project->project_name : null,
             'project_short_code' => $task->project ? $task->project->project_short_code : null,
-            'start_date' => $task->start_date ? $task->start_date->format('Y-m-d') : null,
-            'due_date' => $task->due_date ? $task->due_date->format('Y-m-d') : null,
+            'start_date' => $task->start_date ? $task->start_date->format('Y-m-d H:i:s') : null,
+            'due_date' => $task->due_date ? $task->due_date->format('Y-m-d H:i:s') : null,
             'priority' => $task->priority,
-            'status' => $task->status,
+            'status' => $task->status === 'todo' ? 'incomplete' : $task->status,
             'board_column_id' => $task->board_column_id,
             'board_column' => $task->boardColumn ? $task->boardColumn->column_name : null,
             'milestone_id' => $task->milestone_id,
@@ -1450,6 +1561,24 @@ class TaskController extends Controller
             'longitude' => $task->longitude,
             'created_at' => $task->created_at,
             'updated_at' => $task->updated_at,
+            'users' => $task->users->map(function ($user) {
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'image' => $user->image,
+                    'image_url' => $user->image_url ?? null,
+                    'designation' => $user->designation,
+                    'phone' => $user->phone ?? null,
+                ];
+            }),
+            'labels' => $task->labels->map(function ($label) {
+                return [
+                    'id' => $label->id,
+                    'label_name' => $label->label_name,
+                    'color' => $label->color,
+                ];
+            }),
         ];
 
         if ($detailed) {
@@ -1475,31 +1604,19 @@ class TaskController extends Controller
                 'id' => $task->createBy->id,
                 'name' => $task->createBy->name,
                 'email' => $task->createBy->email,
+                'designation' => $task->createBy->designation ?? null,
+                'image' => $task->createBy->image ?? null,
+                'image_url' => $task->createBy->image_url ?? null,
             ] : null;
             
             $data['added_by_user'] = $task->addedByUser ? [
                 'id' => $task->addedByUser->id,
                 'name' => $task->addedByUser->name,
                 'email' => $task->addedByUser->email,
+                'designation' => $task->addedByUser->designation ?? null,
+                'image' => $task->addedByUser->image ?? null,
+                'image_url' => $task->addedByUser->image_url ?? null,
             ] : null;
-            
-            $data['users'] = $task->users->map(function ($user) {
-                return [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'image' => $user->image,
-                    'designation' => $user->designation,
-                ];
-            });
-            
-            $data['labels'] = $task->labels->map(function ($label) {
-                return [
-                    'id' => $label->id,
-                    'label_name' => $label->label_name,
-                    'color' => $label->color,
-                ];
-            });
             
             // Include full related data in detailed view
             $data['subtasks'] = $task->subtasks->map(function ($subtask) {
@@ -1508,15 +1625,17 @@ class TaskController extends Controller
                     'title' => $subtask->title,
                     'description' => $subtask->description,
                     'status' => $subtask->status,
-                    'due_date' => $subtask->due_date ? $subtask->due_date->format('Y-m-d') : null,
-                    'start_date' => $subtask->start_date ? $subtask->start_date->format('Y-m-d') : null,
+                    'due_date' => $subtask->due_date ? $subtask->due_date->format('Y-m-d H:i:s') : null,
+                    'start_date' => $subtask->start_date ? $subtask->start_date->format('Y-m-d H:i:s') : null,
                     'created_at' => $subtask->created_at,
                     'assigned_user' => $subtask->assignedTo ? [
                         'id' => $subtask->assignedTo->id,
                         'name' => $subtask->assignedTo->name,
                         'email' => $subtask->assignedTo->email,
-                        'image' => $subtask->assignedTo->image,
-                        'image_url' => $subtask->assignedTo->image_url,
+                        'designation' => $subtask->assignedTo->designation ?? null,
+                        'image' => $subtask->assignedTo->image ?? null,
+                        'image_url' => $subtask->assignedTo->image_url ?? null,
+                        'phone' => $subtask->assignedTo->phone ?? null,
                     ] : null,
                     'files' => $subtask->files->map(function ($file) {
                         return [
@@ -1529,6 +1648,10 @@ class TaskController extends Controller
                             'added_by' => $file->user ? [
                                 'id' => $file->user->id,
                                 'name' => $file->user->name,
+                                'email' => $file->user->email ?? null,
+                                'designation' => $file->user->designation ?? null,
+                                'image' => $file->user->image ?? null,
+                                'image_url' => $file->user->image_url ?? null,
                             ] : null,
                             'url' => $file->file_url,
                         ];
@@ -1572,7 +1695,9 @@ class TaskController extends Controller
                         'id' => $comment->addedBy->id,
                         'name' => $comment->addedBy->name,
                         'email' => $comment->addedBy->email,
-                        'image_url' => $comment->addedBy->image_url,
+                        'designation' => $comment->addedBy->designation ?? null,
+                        'image' => $comment->addedBy->image ?? null,
+                        'image_url' => $comment->addedBy->image_url ?? null,
                     ] : null,
                 ];
             });
@@ -1587,7 +1712,9 @@ class TaskController extends Controller
                         'id' => $note->addedBy->id,
                         'name' => $note->addedBy->name,
                         'email' => $note->addedBy->email,
-                        'image_url' => $note->addedBy->image_url,
+                        'designation' => $note->addedBy->designation ?? null,
+                        'image' => $note->addedBy->image ?? null,
+                        'image_url' => $note->addedBy->image_url ?? null,
                     ] : null,
                 ];
             });
@@ -1603,6 +1730,10 @@ class TaskController extends Controller
                     'added_by' => $file->addedBy ? [
                         'id' => $file->addedBy->id,
                         'name' => $file->addedBy->name,
+                        'email' => $file->addedBy->email ?? null,
+                        'designation' => $file->addedBy->designation ?? null,
+                        'image' => $file->addedBy->image ?? null,
+                        'image_url' => $file->addedBy->image_url ?? null,
                     ] : null,
                     'url' => $file->file_url,
                 ];
@@ -1637,6 +1768,10 @@ class TaskController extends Controller
                     'user' => $timeLog->user ? [
                         'id' => $timeLog->user->id,
                         'name' => $timeLog->user->name,
+                        'email' => $timeLog->user->email ?? null,
+                        'designation' => $timeLog->user->designation ?? null,
+                        'image' => $timeLog->user->image ?? null,
+                        'image_url' => $timeLog->user->image_url ?? null,
                     ] : null,
                 ];
             });
@@ -1654,6 +1789,13 @@ class TaskController extends Controller
                     'email' => $task->project->client->email,
                 ] : null,
             ] : null;
+            
+            // Client signature information
+            $data['signature'] = [
+                'client_signature' => $task->client_signature,
+                'signature_data' => $task->signature_data ?? null,
+                'signature_image' => $task->signature_image ?? null,
+            ];
             
             // Statistics
             $data['subtask_count'] = $task->subtasks()->count();
@@ -2169,6 +2311,7 @@ class TaskController extends Controller
 
             $taskFile = new TaskFile();
             $taskFile->task_id = $task->id;
+            $taskFile->user_id = $user->id;
             $taskFile->added_by = $user->id;
             $taskFile->description = $request->input('description');
 
@@ -2310,7 +2453,7 @@ class TaskController extends Controller
             }
 
             $subtasks = $task->subtasks()->with([
-                'assignedTo:id,name,email,image,image_url',
+                'assignedTo:id,name,email,image,designation,phone',
                 'files:id,sub_task_id,filename,hashname,size,created_at,user_id',
                 'files.user:id,name'
             ])->orderBy('created_at', 'desc')->get();
@@ -2802,7 +2945,7 @@ class TaskController extends Controller
             $assignedTasks = Task::whereHas('users', function($query) use ($user) {
                 $query->where('user_id', $user->id);
             })
-            ->with(['project:id,project_name', 'users:id,name,email'])
+            ->with(['project:id,project_name', 'users:id,name,email,image,designation,phone'])
             ->where('status', '!=', 'completed')
             ->get();
 
@@ -3023,7 +3166,7 @@ class TaskController extends Controller
             $subtask->update($updateData);
 
             // Load relationships for response
-            $subtask->load(['assignedTo:id,name,email,image,image_url']);
+            $subtask->load(['assignedTo:id,name,email,image,designation,phone']);
 
             return response()->json([
                 'status' => 'success',
@@ -3133,7 +3276,7 @@ class TaskController extends Controller
             $subtask->update($updateData);
 
             // Load relationships for response
-            $subtask->load(['assignedTo:id,name,email,image,image_url']);
+            $subtask->load(['assignedTo:id,name,email,image,designation,phone']);
 
             return response()->json([
                 'status' => 'success',
@@ -3384,6 +3527,216 @@ class TaskController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'An error occurred while deleting the comment.'
+            ], 500);
+        }
+    }
+
+    public function mapMarkers(Request $request)
+    {
+        try {
+            $user = Auth::user();
+
+            $query = Task::with([
+                'project:id,project_name,project_short_code',
+                'boardColumn:id,column_name,label_color',
+                'users:id,name,email,image,designation',
+                'files:id,task_id,filename,size,extension',
+                'timeLogged' => function($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->whereNotNull('end_time')
+                      ->with('breaks')
+                      ->latest();
+                }
+            ])->where(function($q) {
+                $q->whereNotNull('latitude')
+                  ->whereNotNull('longitude')
+                  ->where('latitude', '!=', 0)
+                  ->where('longitude', '!=', 0);
+            });
+
+            if (!$user->is_superadmin) {
+                $query->where('company_id', $user->company_id);
+            }
+
+            if ($request->has('location_required') && $request->location_required) {
+                $query->where('location_required', 1);
+            }
+
+            if ($request->has('status')) {
+                $query->where('status', $request->status);
+            }
+
+            if ($request->has('priority')) {
+                $query->where('priority', $request->priority);
+            }
+
+            if ($request->has('project_id')) {
+                $query->where('project_id', $request->project_id);
+            }
+
+            if ($request->has('start_date') && $request->has('end_date')) {
+                $startDate = $request->start_date;
+                $endDate = $request->end_date;
+                $query->whereHas('timeLogged', function($timeLogQuery) use ($startDate, $endDate, $user) {
+                    $timeLogQuery->where('user_id', $user->id)
+                                ->whereBetween('start_time', [$startDate, $endDate]);
+                });
+            }
+
+            $tasks = $query->get();
+
+            $mapMarkers = [];
+
+            foreach ($tasks as $task) {
+                $totalTimeSpent = 0;
+                $lastActivity = null;
+
+                foreach ($task->timeLogged as $timeLog) {
+                    if ($timeLog->end_time && $timeLog->start_time) {
+                        $grossMinutes = $timeLog->start_time->diffInMinutes($timeLog->end_time);
+                        $breakMinutes = ($timeLog->breaks && $timeLog->breaks->count() > 0) ? $timeLog->breaks->sum('total_minutes') : 0;
+                        $totalTimeSpent += max(0, $grossMinutes - $breakMinutes);
+
+                        if (!$lastActivity || $timeLog->end_time > $lastActivity) {
+                            $lastActivity = $timeLog->end_time;
+                        }
+                    }
+                }
+
+                $assignedUsersData = [];
+                $userLocationOrTimerFlag = 0;
+                $activeUserMentions = [];
+
+                foreach ($task->users as $assignedUser) {
+                    $hasLocationOrTimer = 0;
+
+                    $latestAttendance = Attendance::where('user_id', $assignedUser->id)
+                        ->whereDate('clock_in_time', today())
+                        ->latest('clock_in_time')
+                        ->first();
+
+                    if ($latestAttendance && !is_null($latestAttendance->latitude) && !is_null($latestAttendance->longitude)) {
+                        $hasLocationOrTimer = 1;
+                    }
+
+                    if (!$hasLocationOrTimer) {
+                        $activeTimer = ProjectTimeLog::where('task_id', $task->id)
+                            ->where('user_id', $assignedUser->id)
+                            ->whereNull('end_time')
+                            ->first();
+
+                        if ($activeTimer) {
+                            $hasLocationOrTimer = 1;
+                        }
+                    }
+
+                    if ($hasLocationOrTimer) {
+                        $userLocationOrTimerFlag = 1;
+                        $activeUserMentions[] = $assignedUser->name;
+                    }
+
+                    $assignedUsersData[] = [
+                        'id' => $assignedUser->id,
+                        'name' => $assignedUser->name,
+                        'email' => $assignedUser->email,
+                        'image' => $assignedUser->image,
+                        'designation' => $assignedUser->designation,
+                        'has_location_or_timer' => $hasLocationOrTimer
+                    ];
+                }
+
+                $mapMarkers[] = [
+                    'id' => $task->id,
+                    'heading' => $task->heading,
+                    'description' => $task->description,
+                    'latitude' => (float) $task->latitude,
+                    'longitude' => (float) $task->longitude,
+                    'project' => $task->project ? [
+                        'id' => $task->project->id,
+                        'name' => $task->project->project_name,
+                        'short_code' => $task->project->project_short_code
+                    ] : null,
+                    'status' => $task->status,
+                    'priority' => $task->priority,
+                    'location_required' => (bool) $task->location_required,
+                    'due_date' => $task->due_date ? $task->due_date->format('Y-m-d') : null,
+                    'assigned_users' => $assignedUsersData,
+                    'user_location_or_timer_flag' => $userLocationOrTimerFlag,
+                    'active_user_mentions' => implode(', ', $activeUserMentions) ?: null,
+                    'stats' => [
+                        'total_files' => $task->files->count(),
+                        'total_time_spent_minutes' => $totalTimeSpent,
+                        'total_time_spent_formatted' => $this->formatTime($totalTimeSpent),
+                        'last_activity' => $lastActivity ? $lastActivity->format('d-m-Y H:i') : null
+                    ],
+                    'marker_type' => $task->status === 'completed' ? 'completed' : ($task->priority === 'high' ? 'high_priority' : 'normal'),
+                    'board_column' => $task->boardColumn ? [
+                        'id' => $task->boardColumn->id,
+                        'name' => $task->boardColumn->column_name,
+                        'color' => $task->boardColumn->label_color
+                    ] : null
+                ];
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Map markers retrieved successfully',
+                'data' => $mapMarkers,
+                'total_markers' => count($mapMarkers),
+                'user_id' => $user->id
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Error retrieving task map markers: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to retrieve map markers: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function mapMarkersDebug(Request $request)
+    {
+        try {
+            $user = Auth::user();
+
+            $totalTasks = Task::count();
+            $tasksWithLocation = Task::whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->where('latitude', '!=', 0)
+                ->where('longitude', '!=', 0)
+                ->count();
+
+            $sampleTasks = Task::select('id', 'heading', 'latitude', 'longitude', 'company_id')
+                ->limit(5)
+                ->get();
+
+            $tasksWithLocationData = Task::whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->where('latitude', '!=', 0)
+                ->where('longitude', '!=', 0)
+                ->select('id', 'heading', 'latitude', 'longitude')
+                ->limit(10)
+                ->get();
+
+            return response()->json([
+                'status' => 'debug',
+                'message' => 'Debug information for map markers',
+                'data' => [
+                    'total_tasks' => $totalTasks,
+                    'tasks_with_valid_location' => $tasksWithLocation,
+                    'user_company_id' => $user->company_id,
+                    'user_is_superadmin' => $user->is_superadmin,
+                    'sample_tasks' => $sampleTasks,
+                    'tasks_with_location_data' => $tasksWithLocationData
+                ]
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('Error in map markers debug: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Debug error: ' . $e->getMessage()
             ], 500);
         }
     }

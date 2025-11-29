@@ -6,6 +6,13 @@ This API provides comprehensive project management functionality including creat
 
 ## Recent Updates & Fixes
 
+### Fixed Members Image Loading (November 2025)
+- **Issue**: Members' images were not loading in the `GET /api/projects/{id}` endpoint
+- **Root Cause**: Documentation and frontend were using the `image` field which contains only the filename (e.g., `"user-uploads/avatar/john-doe.jpg"`), not a complete URL
+- **Solution**: Use the `image_url` field from the API response which contains the full URL (e.g., `"https://api.example.com/user-uploads/avatar/john-doe.jpg"`). The API automatically generates proper image URLs including support for local files and S3 uploads
+- **Status**: ✅ **FIXED** - Updated documentation to clarify using `image_url` for displaying member images
+- **Implementation Note**: The `image` field is the database filename, while `image_url` is the computed URL. Always use `image_url` for displaying images in the frontend
+
 ### Fixed Project List Endpoint (September 2025)
 - **Issue**: The `GET /api/projects/list` endpoint was returning a 500 error with the message "No query results for model [App\Models\Project] list"
 - **Root Cause**: Incorrect table aliases in the `applyPermissionFilters` method causing database query failures
@@ -145,7 +152,8 @@ All endpoints are subject to rate limiting (60 requests per minute) via the `api
       "name": "John Doe",
       "email": "john@example.com",
       "designation": "Project Manager",
-      "image": "path/to/image.jpg"
+      "image": "user-uploads/avatar/john-doe.jpg",
+      "image_url": "https://api.example.com/user-uploads/avatar/john-doe.jpg"
     },
     "currency": {
       "id": 1,
@@ -161,7 +169,8 @@ All endpoints are subject to rate limiting (60 requests per minute) via the `api
           "name": "John Doe",
           "email": "john@example.com",
           "designation": "Project Manager",
-          "image": "path/to/image.jpg",
+          "image": "user-uploads/avatar/john-doe.jpg",
+          "image_url": "https://api.example.com/user-uploads/avatar/john-doe.jpg",
           "phone": "+1234567890"
         },
         "added_by": 1,
@@ -457,7 +466,9 @@ All endpoints are subject to rate limiting (60 requests per minute) via the `api
         "id": 2,
         "name": "John Doe",
         "email": "john@example.com",
-        "designation": "Project Manager"
+        "designation": "Project Manager",
+        "image": "path/to/image.jpg",
+        "phone": "+1234567890"
       },
       "added_by": 1,
       "created_at": "2025-01-15T10:00:00Z"

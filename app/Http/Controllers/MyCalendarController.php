@@ -259,7 +259,7 @@ class MyCalendarController extends AccountBaseController
 
         }
 
-        return view('my-calendar.index', $this->data);
+        return view('my-calendar.index', array_merge($this->data, ['types' => $this->types]));
     }
 
 }

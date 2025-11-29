@@ -43,6 +43,7 @@ class TaskCompleted extends BaseNotification
     public function via($notifiable)
     {
         $via = ['database'];
+        $pushSetting = push_setting();
 
         if ($this->emailSetting->send_email == 'yes' && $notifiable->email_notifications && $notifiable->email != '') {
             array_push($via, 'mail');
@@ -52,14 +53,21 @@ class TaskCompleted extends BaseNotification
             $this->slackUserNameCheck($notifiable) ? array_push($via, 'slack') : null;
         }
 
-        if ($this->emailSetting->send_push == 'yes' && push_setting()->status == 'active') {
+        if ($this->emailSetting->send_push == 'yes' && $pushSetting->status == 'active') {
             array_push($via, OneSignalChannel::class);
         }
 
-        if ($this->emailSetting->send_push == 'yes' && push_setting()->beams_push_status == 'active') {
+        if ($this->emailSetting->send_push == 'yes' && $pushSetting->beams_push_status == 'active') {
             $pushNotification = new \App\Http\Controllers\DashboardController();
             $pushUsersIds = [[$notifiable->id]];
             $pushNotification->sendPushNotifications($pushUsersIds, __('email.taskComplete.subject'), $this->task->heading);
+        }
+
+        if ($this->emailSetting->send_push == 'yes' && $pushSetting->firebase_push_status == 'active') {
+            $this->sendFirebaseNotification($notifiable, __('email.taskComplete.subject'), $this->task->heading, [
+                'task_id' => (string) $this->task->id,
+                'type' => 'task-completed',
+            ]);
         }
 
         return $via;

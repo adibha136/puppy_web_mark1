@@ -26,7 +26,7 @@
                                 href="{{ route('notifications.index') }}?tab=push-notification-setting" role="tab"
                                 aria-controls="nav-ticketTypes" aria-selected="true"
                                 ajax="false">@lang('app.pushNotification')<i
-                                class="fa fa-circle ml-1 {{ ($pushSettings->status == 'active' || $pushSettings->beams_push_status == 'active') ? 'text-light-green' : 'text-red' }}"></i>
+                                class="fa fa-circle ml-1 {{ ($pushSettings->status == 'active' || $pushSettings->beams_push_status == 'active' || $pushSettings->firebase_push_status == 'active') ? 'text-light-green' : 'text-red' }}"></i>
                             </a>
                             <a class="nav-item nav-link f-15 pusher-setting"
                                 href="{{ route('notifications.index') }}?tab=pusher-setting" role="tab"

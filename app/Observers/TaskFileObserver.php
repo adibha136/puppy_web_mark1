@@ -10,14 +10,14 @@ class TaskFileObserver
 
     public function saving(TaskFile $file)
     {
-        if (!isRunningInConsoleOrSeeding()) {
+        if (!isRunningInConsoleOrSeeding() && user()) {
             $file->last_updated_by = user()->id;
         }
     }
 
     public function creating(TaskFile $file)
     {
-        if (!isRunningInConsoleOrSeeding()) {
+        if (!isRunningInConsoleOrSeeding() && $file->user_id) {
             $file->added_by = $file->user_id;
         }
     }

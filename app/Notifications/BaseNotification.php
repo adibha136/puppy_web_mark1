@@ -2,8 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Models\DeviceToken;
 use App\Models\GlobalSetting;
 use App\Models\SmtpSetting;
+use App\Services\FirebaseNotificationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -12,6 +14,7 @@ use Illuminate\Notifications\Messages\SlackMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Log;
 
 class BaseNotification extends Notification implements ShouldQueue
 {
@@ -139,17 +142,64 @@ class BaseNotification extends Notification implements ShouldQueue
             }
         }
 
-        // Check if the notifiable a non-empty Slack username
         return (!is_null($notifiable->employeeDetail->slack_username) && ($notifiable->employeeDetail->slack_username != ''));
+    }
+
+    protected function sendFirebaseNotification($notifiable, string $title, string $body, array $data = []): void
+    {
+        $pushSetting = push_setting();
+
+        if (!$pushSetting || $pushSetting->firebase_push_status !== 'active') {
+            return;
+        }
+
+        if (!$notifiable || !$notifiable->id) {
+            return;
+        }
+
+        $tokens = DeviceToken::where('user_id', $notifiable->id)
+            ->where('is_active', true)
+            ->pluck('fcm_token')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($tokens)) {
+            return;
+        }
+
+        try {
+            $service = new FirebaseNotificationService(
+                $pushSetting->firebase_project_id ?? '',
+                $pushSetting->firebase_server_key ?? ''
+            );
+
+            $payload = [
+                'title' => $title,
+                'body' => $body,
+            ];
+
+            if (!empty($data)) {
+                $payload['data'] = $data;
+            }
+
+            foreach ($tokens as $token) {
+                $service->sendNotification($token, $payload);
+            }
+        } catch (\Throwable $e) {
+            Log::error('Firebase push notification failed', [
+                'user_id' => $notifiable->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function resetLocale()
     {
-        // Set the company and global settings
         $company = $this->company;
         $globalSetting = GlobalSetting::first();
 
-        // Set the application locale based on the company's locale or global settings
         if (!is_null($company)) {
             App::setLocale($company->locale ?? 'en');
         }

@@ -77,16 +77,16 @@ $editMilestonePermission = user()->permission('edit_project_milestones');
 
 
                     <div class="col-md-5 col-lg-4">
-                        <x-forms.datepicker fieldId="task_start_date" fieldRequired="true"
+                        <x-forms.datetimepicker fieldId="task_start_date" fieldRequired="true"
                             :fieldLabel="__('modules.projects.startDate')" fieldName="start_date"
-                            :fieldValue="(($task->start_date) ? $task->start_date->format(company()->date_format) : '')"
+                            :fieldValue="(($task->start_date) ? $task->start_date->format('Y-m-d H:i') : '')"
                             :fieldPlaceholder="__('placeholders.date')" />
                     </div>
 
                     <div class="col-md-5 col-lg-4 dueDateBox" @if(is_null($task->due_date)) style="display: none" @endif>
-                        <x-forms.datepicker fieldId="due_date" fieldRequired="true" :fieldLabel="__('app.dueDate')"
+                        <x-forms.datetimepicker fieldId="due_date" fieldRequired="true" :fieldLabel="__('app.dueDate')"
                                             fieldName="due_date" :fieldPlaceholder="__('placeholders.date')"
-                                            :fieldValue="(($task->due_date) ? $task->due_date->format(company()->date_format) : '')"  />
+                                            :fieldValue="(($task->due_date) ? $task->due_date->format('Y-m-d H:i') : '')"  />
                     </div>
 
                     <div class="col-md-2 col-lg-2 pt-5">
@@ -446,7 +446,7 @@ $editMilestonePermission = user()->permission('edit_project_milestones');
                                         {{ $item->heading }}
                                         (@lang('app.dueDate'):
                                         @if(!is_null($item->due_date))
-                                            {{ $item->due_date->translatedFormat(company()->date_format) }})
+                                            {{ $item->due_date->translatedFormat(company()->date_format . ' ' . company()->time_format) }})
                                         @endif
                                     </option>
                                 @endforeach
@@ -796,6 +796,10 @@ $editMilestonePermission = user()->permission('edit_project_milestones');
 
             var mention_user_id  =  $.makeArray(usesr);
             $('#mentionUserId').val(mention_user_id.join(','));
+
+            if (typeof normalizeAllDateTimePickers === 'function') {
+                normalizeAllDateTimePickers();
+            }
 
             var taskData = $('#save-task-data-form').serialize();
 

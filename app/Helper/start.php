@@ -407,7 +407,9 @@ if (!function_exists('asset_url_local_s3')) {
         $storageUrl = $path;
 
         if (!Str::startsWith($storageUrl, 'http')) {
-            return url($storageUrl);
+            // For local storage, use the current request's scheme and host
+            $currentUrl = request()->getSchemeAndHttpHost();
+            return $currentUrl . '/' . $storageUrl;
         }
 
         return $storageUrl;
@@ -1179,7 +1181,22 @@ if (!function_exists('companyToYmd')) {
 
     function companyToYmd($date)
     {
-        return Carbon::createFromFormat(company()->date_format, $date)->format('Y-m-d');
+        try {
+            $dateFormat = company()->date_format;
+            
+            try {
+                return Carbon::createFromFormat($dateFormat, $date)->format('Y-m-d');
+            } catch (\Exception $e1) {
+                try {
+                    $timeFormat = (company()->time_format == 'h:i A') ? 'h:i A' : ((company()->time_format == 'h:i a') ? 'h:i a' : 'H:i');
+                    return Carbon::createFromFormat($dateFormat . ' ' . $timeFormat, $date)->format('Y-m-d');
+                } catch (\Exception $e2) {
+                    return Carbon::parse($date)->format('Y-m-d');
+                }
+            }
+        } catch (\Exception $e) {
+            return Carbon::parse($date)->format('Y-m-d');
+        }
     }
 
 }
@@ -1188,7 +1205,22 @@ if (!function_exists('companyToDateString')) {
 
     function companyToDateString($date)
     {
-        return Carbon::createFromFormat(company()->date_format, $date)->toDateString();
+        try {
+            $dateFormat = company()->date_format;
+            
+            try {
+                return Carbon::createFromFormat($dateFormat, $date)->toDateString();
+            } catch (\Exception $e1) {
+                try {
+                    $timeFormat = (company()->time_format == 'h:i A') ? 'h:i A' : ((company()->time_format == 'h:i a') ? 'h:i a' : 'H:i');
+                    return Carbon::createFromFormat($dateFormat . ' ' . $timeFormat, $date)->toDateString();
+                } catch (\Exception $e2) {
+                    return Carbon::parse($date)->toDateString();
+                }
+            }
+        } catch (\Exception $e) {
+            return Carbon::parse($date)->toDateString();
+        }
     }
 
 }

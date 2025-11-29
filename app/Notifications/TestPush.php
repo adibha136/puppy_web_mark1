@@ -24,6 +24,10 @@ class TestPush extends BaseNotification
     // phpcs:ignore
     public function via($notifiable)
     {
+        if ($this->pushNotificationSetting->firebase_push_status == 'active') {
+            return [];
+        }
+
         if ($this->pushNotificationSetting->beams_push_status == 'active') {
             $pushNotification = new \App\Http\Controllers\DashboardController();
             $pushUsersIds = [[$notifiable->id]];

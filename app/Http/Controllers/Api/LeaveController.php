@@ -100,9 +100,51 @@ class LeaveController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Leave $leave): JsonResponse
+    public function show($id): JsonResponse
     {
-        $leave->load(['user', 'type', 'files', 'approvedBy']);
+        // Find leave without global scopes to avoid company filtering issues
+        $leave = Leave::withoutGlobalScopes()->find($id);
+
+        if (!$leave) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave not found'
+            ], 404);
+        }
+
+        // Load relationships without global scopes
+        $leave->load([
+            'user' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'type' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'files',
+            'approvedBy' => function ($query) {
+                $query->withoutGlobalScopes();
+            }
+        ]);
+
+        // Check for missing critical data
+        if (!$leave->user) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave user not found'
+            ], 404);
+        }
+
+        if (!$leave->type) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave type not found'
+            ], 404);
+        }
+
+        // Ensure duration is not null
+        if (is_null($leave->duration)) {
+            $leave->duration = 'full day'; // Default fallback
+        }
 
         return response()->json([
             'status' => 'success',
@@ -114,8 +156,17 @@ class LeaveController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateLeaveRequest $request, Leave $leave): JsonResponse
+    public function update(UpdateLeaveRequest $request, $id): JsonResponse
     {
+        $leave = Leave::withoutGlobalScopes()->find($id);
+
+        if (!$leave) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave not found'
+            ], 404);
+        }
+
         // Check if user can update (owner or admin)
         $user = Auth::user();
         if ($leave->user_id !== $user->id && !$user->hasPermissionTo('manage_leaves')) {
@@ -127,7 +178,18 @@ class LeaveController extends Controller
 
         $leave->update($request->validated());
 
-        $leave->load(['user', 'type', 'files', 'approvedBy']);
+        $leave->load([
+            'user' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'type' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'files',
+            'approvedBy' => function ($query) {
+                $query->withoutGlobalScopes();
+            }
+        ]);
 
         return response()->json([
             'status' => 'success',
@@ -139,8 +201,17 @@ class LeaveController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Leave $leave): JsonResponse
+    public function destroy($id): JsonResponse
     {
+        $leave = Leave::withoutGlobalScopes()->find($id);
+
+        if (!$leave) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave not found'
+            ], 404);
+        }
+
         $user = Auth::user();
         if ($leave->user_id !== $user->id && !$user->hasPermissionTo('manage_leaves')) {
             return response()->json([
@@ -167,10 +238,27 @@ class LeaveController extends Controller
     /**
      * Approve a leave request.
      */
-    public function approve(Request $request, Leave $leave): JsonResponse
+    public function approve(Request $request, $id): JsonResponse
     {
+        $leave = Leave::withoutGlobalScopes()->find($id);
+
+        if (!$leave) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave not found'
+            ], 404);
+        }
+
         $user = Auth::user();
-        if (!$user->hasPermissionTo('manage_leaves')) {
+
+        $reportingTo = \App\Models\EmployeeDetails::where('reporting_to', $user->id)->first();
+        $approvePermission = $user->permission('approve_or_reject_leaves');
+
+        $canApprove = ($reportingTo && $leave->user_id == $reportingTo->user_id) ||
+                      ($approvePermission && $approvePermission != 'none') ||
+                      $user->hasPermissionTo('manage_leaves');
+
+        if (!$canApprove) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Unauthorized to approve leaves'
@@ -191,7 +279,17 @@ class LeaveController extends Controller
             'approve_reason' => $request->approve_reason,
         ]);
 
-        $leave->load(['user', 'type', 'approvedBy']);
+        $leave->load([
+            'user' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'type' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'approvedBy' => function ($query) {
+                $query->withoutGlobalScopes();
+            }
+        ]);
 
         return response()->json([
             'status' => 'success',
@@ -203,10 +301,27 @@ class LeaveController extends Controller
     /**
      * Reject a leave request.
      */
-    public function reject(Request $request, Leave $leave): JsonResponse
+    public function reject(Request $request, $id): JsonResponse
     {
+        $leave = Leave::withoutGlobalScopes()->find($id);
+
+        if (!$leave) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Leave not found'
+            ], 404);
+        }
+
         $user = Auth::user();
-        if (!$user->hasPermissionTo('manage_leaves')) {
+
+        $reportingTo = \App\Models\EmployeeDetails::where('reporting_to', $user->id)->first();
+        $approvePermission = $user->permission('approve_or_reject_leaves');
+
+        $canReject = ($reportingTo && $leave->user_id == $reportingTo->user_id) ||
+                     ($approvePermission && $approvePermission != 'none') ||
+                     $user->hasPermissionTo('manage_leaves');
+
+        if (!$canReject) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Unauthorized to reject leaves'
@@ -225,7 +340,14 @@ class LeaveController extends Controller
             'reject_reason' => $request->reject_reason,
         ]);
 
-        $leave->load(['user', 'type']);
+        $leave->load([
+            'user' => function ($query) {
+                $query->withoutGlobalScopes();
+            },
+            'type' => function ($query) {
+                $query->withoutGlobalScopes();
+            }
+        ]);
 
         return response()->json([
             'status' => 'success',

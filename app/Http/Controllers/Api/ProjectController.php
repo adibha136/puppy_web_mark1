@@ -30,9 +30,9 @@ class ProjectController extends Controller
             $query = Project::with([
                 'category:id,category_name',
                 'client:id,name,email',
-                'projectAdmin:id,name,email',
+                'projectAdmin:id,name,email,designation,image',
                 'currency:id,currency_symbol',
-                'members.user:id,name,email',
+                'members.user:id,name,email,designation,image,phone',
                 'tasks:id,heading,status,priority,due_date',
                 'milestones:id,title,status,deadline'
             ]);
@@ -162,9 +162,9 @@ class ProjectController extends Controller
             $project->load([
                 'category:id,category_name',
                 'client:id,name,email',
-                'projectAdmin:id,name,email',
+                'projectAdmin:id,name,email,designation,image',
                 'currency:id,currency_symbol',
-                'members.user:id,name,email',
+                'members.user:id,name,email,designation,image,phone',
             ]);
 
             return response()->json([
@@ -196,9 +196,9 @@ class ProjectController extends Controller
             $project = Project::with([
                 'category:id,category_name',
                 'client:id,name,email',
-                'projectAdmin:id,name,email',
+                'projectAdmin:id,name,email,designation,image',
                 'currency:id,currency_symbol',
-                'members.user:id,name,email',
+                'members.user:id,name,email,designation,image,phone',
                 'tasks:id,heading,status,priority,due_date,completed_on,taskboard_column_id',
                 'tasks.category:id,category_name',
                 'tasks.labels:id,label_name,color',
@@ -281,7 +281,6 @@ class ProjectController extends Controller
                             'project_id' => $project->id,
                             'user_id' => $userId,
                             'added_by' => $user->id,
-                            'company_id' => $user->company_id,
                         ]);
                     }
                 }
@@ -293,9 +292,9 @@ class ProjectController extends Controller
             $project->load([
                 'category:id,category_name',
                 'client:id,name,email',
-                'projectAdmin:id,name,email',
+                'projectAdmin:id,name,email,designation,image',
                 'currency:id,currency_symbol',
-                'members.user:id,name,email',
+                'members.user:id,name,email,designation,image,phone',
             ]);
 
             return response()->json([
@@ -473,7 +472,7 @@ class ProjectController extends Controller
                 ], 403);
             }
 
-            $members = $project->members()->with('user:id,name,email,designation,image')->get();
+            $members = $project->members()->with('user:id,name,email,designation,image,phone')->get();
 
             return response()->json([
                 'status' => 'success',
@@ -508,7 +507,7 @@ class ProjectController extends Controller
 
             // Get projects based on user permissions
             $query = Project::with([
-                'members.user:id,name,email,designation',
+                'members.user:id,name,email,designation,image,phone',
                 'members' => function($query) {
                     $query->with('addedBy:id,name,email');
                 },
@@ -1051,6 +1050,7 @@ class ProjectController extends Controller
                 'email' => $project->projectAdmin->email,
                 'designation' => $project->projectAdmin->designation ?? null,
                 'image' => $project->projectAdmin->image ?? null,
+                'image_url' => $project->projectAdmin->image_url ?? null,
             ] : null;
             
             // Enhanced currency information
@@ -1071,6 +1071,7 @@ class ProjectController extends Controller
                         'email' => $member->user->email,
                         'designation' => $member->user->designation ?? null,
                         'image' => $member->user->image ?? null,
+                        'image_url' => $member->user->image_url ?? null,
                         'phone' => $member->user->phone ?? null,
                     ] : null,
                     'added_by' => $member->added_by,

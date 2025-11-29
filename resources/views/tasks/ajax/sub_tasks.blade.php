@@ -44,13 +44,13 @@
                         </div>
 
                         <div class="col-md-4">
-                            <x-forms.datepicker fieldId="sub_task_start_date" :fieldLabel="__('app.startDate')"
+                            <x-forms.datetimepicker fieldId="sub_task_start_date" :fieldLabel="__('app.startDate')"
                                                 fieldName="start_date"
                                                 :fieldPlaceholder="__('placeholders.date')"/>
                         </div>
 
                         <div class="col-md-4">
-                            <x-forms.datepicker fieldId="sub_task_due_date" :fieldLabel="__('app.dueDate')"
+                            <x-forms.datetimepicker fieldId="sub_task_due_date" :fieldLabel="__('app.dueDate')"
                                                 fieldName="due_date"
                                                 :fieldPlaceholder="__('placeholders.date')"/>
                         </div>
@@ -152,7 +152,7 @@
 
                                 <p class="card-title f-14 mr-3 text-dark flex-grow-1" id="subTask">
                                     {!! $subtask->status == 'complete' ? '<s>' . $subtask->title . '</s>' : '<a class="view-subtask text-dark-grey" href="javascript:;" data-row-id=' . $subtask->id . ' >' .  $subtask->title . '</a>' !!}
-                                    {!! $subtask->due_date ? '<span class="f-11 text-lightest"><br>'.__('modules.invoices.due') . ': ' . $subtask->due_date->translatedFormat(company()->date_format) . '</span>' : '' !!}
+                                    {!! $subtask->due_date ? '<span class="f-11 text-lightest"><br>'.__('modules.invoices.due') . ': ' . $subtask->due_date->translatedFormat(company()->date_format . ' ' . company()->time_format) . '</span>' : '' !!}
                                 </p>
                                 <div class="dropdown ml-auto subtask-action">
                                     <button
@@ -347,6 +347,10 @@
         });
 
         $('#save-subtask').click(function () {
+
+            if (typeof normalizeAllDateTimePickers === 'function') {
+                normalizeAllDateTimePickers();
+            }
 
             const url = "{{ route('sub-tasks.store') }}";
 

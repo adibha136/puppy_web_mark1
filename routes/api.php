@@ -45,6 +45,7 @@ Route::middleware(['api.auth', 'api.rate_limit'])->group(function () {
     
     // Client management
     Route::get('clients/list', [\App\Http\Controllers\Api\ClientController::class, 'fetch']);
+    Route::get('clients/{id}/details', [\App\Http\Controllers\Api\ClientController::class, 'details']);
     Route::apiResource('clients', \App\Http\Controllers\Api\ClientController::class);
     
     // Attendance routes
@@ -134,6 +135,8 @@ Route::get('members/department/{departmentId}', [\App\Http\Controllers\Api\Membe
 Route::get('members/departments', [\App\Http\Controllers\Api\MemberController::class, 'departments'])->middleware(['api.auth', 'api.rate_limit']);
 
 Route::get('tasks/dropdowns', [\App\Http\Controllers\Api\TaskController::class, 'dropdowns'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('tasks/map-markers/debug', [\App\Http\Controllers\Api\TaskController::class, 'mapMarkersDebug'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('tasks/map-markers', [\App\Http\Controllers\Api\TaskController::class, 'mapMarkers'])->middleware(['api.auth', 'api.rate_limit']);
 Route::apiResource('tasks', \App\Http\Controllers\Api\TaskController::class)->middleware(['api.auth', 'api.rate_limit']);
 Route::get('tasks/{task}/stats', [\App\Http\Controllers\Api\TaskController::class, 'stats'])->middleware(['api.auth', 'api.rate_limit']);
 
@@ -195,6 +198,21 @@ Route::get('click-lists/{clickList}/items', [\App\Http\Controllers\Api\ClickList
 Route::post('click-lists/{clickList}/items', [\App\Http\Controllers\Api\ClickListController::class, 'addItem'])->middleware(['api.auth', 'api.rate_limit']);
 Route::delete('click-lists/{clickList}/items', [\App\Http\Controllers\Api\ClickListController::class, 'removeItem'])->middleware(['api.auth', 'api.rate_limit']);
 Route::post('click-lists/{clickList}/track-click', [\App\Http\Controllers\Api\ClickListController::class, 'trackClick'])->middleware(['api.auth', 'api.rate_limit']);
+
+// Calendar Management API Routes
+Route::get('calendars/upcoming', [\App\Http\Controllers\Api\CalendarController::class, 'upcomingEvents'])->middleware(['api.auth', 'api.rate_limit']);
+Route::apiResource('calendars', \App\Http\Controllers\Api\CalendarController::class)->middleware(['api.auth', 'api.rate_limit']);
+Route::get('calendars/{id}/events', [\App\Http\Controllers\Api\CalendarController::class, 'events'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('calendar-events', [\App\Http\Controllers\Api\CalendarController::class, 'createEvent'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('calendar-events/{eventId}', [\App\Http\Controllers\Api\CalendarController::class, 'getEvent'])->middleware(['api.auth', 'api.rate_limit']);
+Route::put('calendar-events/{eventId}', [\App\Http\Controllers\Api\CalendarController::class, 'updateEvent'])->middleware(['api.auth', 'api.rate_limit']);
+Route::delete('calendar-events/{eventId}', [\App\Http\Controllers\Api\CalendarController::class, 'deleteEvent'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('calendar-events/{eventId}/sync-status', [\App\Http\Controllers\Api\CalendarController::class, 'getEventSyncStatus'])->middleware(['api.auth', 'api.rate_limit']);
+
+// Device Token Management API Routes
+Route::post('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'store'])->middleware(['api.auth', 'api.rate_limit']);
+Route::delete('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'destroy'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'list'])->middleware(['api.auth', 'api.rate_limit']);
 
 // Additional API routes for other modules can be added here
 Route::group(['namespace' => 'App\Http\Controllers\Api'], function () {

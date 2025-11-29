@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ProjectRequest extends FormRequest
 {
@@ -23,38 +24,41 @@ class ProjectRequest extends FormRequest
      */
     public function rules()
     {
+        $isUpdate = in_array($this->method(), ['PUT', 'PATCH']);
+        $required = $isUpdate ? 'sometimes' : 'required';
+
         $rules = [
-            'project_name' => 'required|string|max:255',
-            'project_summary' => 'nullable|string',
-            'category_id' => 'nullable|exists:project_categories,id',
-            'client_id' => 'nullable|exists:users,id',
-            'start_date' => 'required|date',
-            'deadline' => 'nullable|date|after:start_date',
-            'status' => 'required|string|in:not started,in progress,on hold,finished,canceled',
-            'completion_percent' => 'required|integer|min:0|max:100',
-            'project_budget' => 'nullable|numeric|min:0',
-            'currency_id' => 'nullable|exists:currencies,id',
-            'hours_allocated' => 'nullable|numeric|min:0',
-            'project_admin' => 'nullable|exists:users,id',
-            'team_id' => 'nullable|exists:teams,id',
-            'manual_timelog' => 'required|string|in:yes,no',
-            'client_view_task' => 'required|string|in:yes,no',
-            'allow_client_notification' => 'required|string|in:yes,no',
-            'calculate_task_progress' => 'required|string|in:yes,no',
-            'public' => 'required|boolean',
-            'client_access' => 'required|integer|min:0|max:3',
-            'enable_miroboard' => 'required|boolean',
-            'miro_board_id' => 'nullable|string|max:255',
-            'project_short_code' => 'nullable|string|max:50|unique:projects,project_short_code',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
-            'location_name' => 'nullable|string|max:255',
+            'project_name' => [$required, 'string', 'max:255'],
+            'project_summary' => ['nullable', 'string'],
+            'category_id' => ['nullable', 'exists:project_category,id'],
+            'client_id' => ['nullable', 'exists:users,id'],
+            'start_date' => [$required, 'date'],
+            'deadline' => ['nullable', 'date', 'after:start_date'],
+            'status' => [$required, 'string', 'in:not started,in progress,on hold,finished,canceled'],
+            'completion_percent' => [$required, 'integer', 'min:0', 'max:100'],
+            'project_budget' => ['nullable', 'numeric', 'min:0'],
+            'currency_id' => ['nullable', 'exists:currencies,id'],
+            'hours_allocated' => ['nullable', 'numeric', 'min:0'],
+            'project_admin' => ['nullable', 'exists:users,id'],
+            'team_id' => ['nullable', 'exists:teams,id'],
+            'manual_timelog' => [$required, 'string', 'in:yes,no'],
+            'client_view_task' => [$required, 'string', 'in:yes,no'],
+            'allow_client_notification' => [$required, 'string', 'in:yes,no'],
+            'calculate_task_progress' => [$required, 'string', 'in:yes,no'],
+            'public' => [$required, 'boolean'],
+            'client_access' => [$required, 'integer', 'min:0', 'max:3'],
+            'enable_miroboard' => [$required, 'boolean'],
+            'miro_board_id' => ['nullable', 'string', 'max:255'],
+            'project_short_code' => ['nullable', 'string', 'max:50', Rule::unique('projects', 'project_short_code')],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'location_name' => ['nullable', 'string', 'max:255'],
         ];
 
-        // For update requests, make project_name unique except for the current project
-        if ($this->method() === 'PUT' || $this->method() === 'PATCH') {
-            $rules['project_name'] .= ',project_name,' . $this->route('project');
-            $rules['project_short_code'] = 'nullable|string|max:50|unique:projects,project_short_code,' . $this->route('project');
+        if ($isUpdate) {
+            $projectId = $this->route('project');
+            $rules['project_name'][] = Rule::unique('projects', 'project_name')->ignore($projectId);
+            $rules['project_short_code'][3] = Rule::unique('projects', 'project_short_code')->ignore($projectId);
         }
 
         return $rules;
