@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ClockInMethod;
 use App\Scopes\ActiveScope;
 use App\Traits\HasCompany;
 use Carbon\Carbon;
@@ -71,7 +72,11 @@ use Illuminate\Support\Facades\DB;
  * @property string $occassion
  * @property string $date
  * @property string $status
+ * @property string|null $clock_in_method
+ * @property string|null $clock_out_method
  * @method static \Illuminate\Database\Eloquent\Builder|Attendance whereOverwriteAttendance($value)
+ * @method static \Illuminate\Database\Eloquent\Builder|Attendance whereClockInMethod($value)
+ * @method static \Illuminate\Database\Eloquent\Builder|Attendance whereClockOutMethod($value)
  * @mixin \Eloquent
  */
 class Attendance extends BaseModel

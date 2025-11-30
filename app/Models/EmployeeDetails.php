@@ -97,6 +97,7 @@ class EmployeeDetails extends BaseModel
         'date_of_birth' => 'datetime',
         'calendar_view	' => 'array',
         'marital_status' => MaritalStatus::class,
+        'allowed_clock_in_methods' => 'array',
     ];
 
     protected $with = ['company:id'];

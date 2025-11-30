@@ -24,7 +24,14 @@ class ClockOutRequest extends FormRequest
     public function rules()
     {
         return [
-            // No specific validation rules for clock out as it only requires authentication
+            'clock_out_method' => 'sometimes|string|in:web,mobile,desktop,qr_scan',
+        ];
+    }
+
+    public function messages()
+    {
+        return [
+            'clock_out_method.in' => 'The clock out method field must be one of: web, mobile, desktop, qr_scan.',
         ];
     }
 }

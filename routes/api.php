@@ -27,6 +27,14 @@ Route::post('auth/microsoft/mobile/callback', [\App\Http\Controllers\Api\MobileM
 Route::post('auth/microsoft/mobile/exchange', [\App\Http\Controllers\Api\MobileMicrosoftAuthController::class, 'exchangeCode']);
 Route::post('auth/microsoft/sync-profile-image', [\App\Http\Controllers\Api\MobileMicrosoftAuthController::class, 'syncProfileImage'])->middleware('api.auth');
 
+// Mobile Google OAuth routes
+Route::get('auth/google/mobile/url', [\App\Http\Controllers\Api\MobileGoogleAuthController::class, 'getAuthUrl']);
+Route::post('auth/google/mobile/callback', [\App\Http\Controllers\Api\MobileGoogleAuthController::class, 'handleCallback']);
+
+// Mobile Apple OAuth routes
+Route::get('auth/apple/mobile/url', [\App\Http\Controllers\Api\MobileAppleAuthController::class, 'getAuthUrl']);
+Route::post('auth/apple/mobile/callback', [\App\Http\Controllers\Api\MobileAppleAuthController::class, 'handleCallback']);
+
 // Protected routes - require authentication
 Route::middleware(['api.auth', 'api.rate_limit'])->group(function () {
     // Authentication endpoints
@@ -57,6 +65,8 @@ Route::middleware(['api.auth', 'api.rate_limit'])->group(function () {
     Route::get('attendance/history', [\App\Http\Controllers\Api\AttendanceController::class, 'attendanceHistory']);
     Route::get('attendance/allowed-days', [\App\Http\Controllers\Api\AttendanceController::class, 'allowedClockDays']);
     Route::get('attendance/shift-details', [\App\Http\Controllers\Api\AttendanceController::class, 'shiftDetails']);
+    Route::get('attendance/clock-in-methods', [\App\Http\Controllers\Api\AttendanceController::class, 'getClockInMethods']);
+    Route::post('attendance/clock-in-methods', [\App\Http\Controllers\Api\AttendanceController::class, 'updateClockInMethods']);
 });
 
 // Rate limiting for authentication endpoints

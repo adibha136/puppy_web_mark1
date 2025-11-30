@@ -1442,6 +1442,13 @@ return array(
         'flexibleTiming' => 'Flexible Timings',
         'totalShiftHours' => 'Total Shift Hours',
         'halfdayShiftHours' => 'Halfday Shift Hours',
+        'clockInMethods' => 'Clock-In Methods',
+        'selectAllowedClockInMethods' => 'Select which clock-in methods are allowed for this employee',
+        'web' => 'Web',
+        'mobileApp' => 'Mobile App',
+        'desktop' => 'Desktop',
+        'qrScan' => 'QR Code Scan',
+        'noMethodsSelected' => 'No clock-in methods selected. All methods are allowed.',
     ),
     'customFields' => array(
         'label' => 'Field Label',

@@ -30,6 +30,7 @@ class MicrosoftAuthHelper
 
         if ($isMobile) {
             $config['redirect'] = config('services.microsoft.mobile_redirect_uri', 'puppy://auth');
+            $config['token_redirect'] = config('services.microsoft.mobile_token_redirect_uri') ?? (env('APP_URL') . '/api/auth/microsoft/mobile/callback');
         } else {
             $config['redirect'] = route('auth.microsoft.callback');
         }

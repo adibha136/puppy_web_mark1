@@ -252,6 +252,9 @@ $viewAppreciationPermission = user()->permission('view_appreciation');
 
                         </x-cards.data>
 
+                        @if ($showFullProfile && in_array('attendance', user_modules()))
+                            @include('employees.ajax.clock-in-methods')
+                        @endif
 
                     </div>
 

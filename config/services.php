@@ -81,6 +81,7 @@ return [
         'redirect' => env('MICROSOFT_REDIRECT_URI'),
         'tenant' => env('MICROSOFT_TENANT_ID'),
         'mobile_redirect_uri' => env('MICROSOFT_MOBILE_REDIRECT_URI', 'puppy://auth'),
+        'mobile_token_redirect_uri' => env('MICROSOFT_MOBILE_TOKEN_REDIRECT_URI'),
         // For multi-tenant, use 'common' instead of tenant ID
         // 'tenant' => 'common',
     ],

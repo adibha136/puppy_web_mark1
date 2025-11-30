@@ -1207,6 +1207,10 @@ class EmployeeController extends AccountBaseController
         $employee->employment_type = $request->employment_type;
         $employee->internship_end_date = $request->internship_end_date ? companyToYmd($request->internship_end_date) : null;
         $employee->contract_end_date = $request->contract_end_date ? companyToYmd($request->contract_end_date) : null;
+        
+        if (in_array('attendance', user_modules()) && $request->has('allowed_methods')) {
+            $employee->allowed_clock_in_methods = $request->input('allowed_methods', []);
+        }
     }
 
     public function importMember()
@@ -1243,6 +1247,39 @@ class EmployeeController extends AccountBaseController
         $batch = $this->importJobProcess($request, EmployeeImport::class, ImportEmployeeJob::class);
 
         return Reply::successWithData(__('messages.importProcessStart'), ['batch' => $batch]);
+    }
+
+    public function updateClockInMethods(Request $request, $employeeId)
+    {
+        $updatePermission = user()->permission('edit_employees');
+        abort_403(!in_array($updatePermission, ['all', 'added']));
+
+        $request->validate([
+            'allowed_methods' => 'required|array',
+            'allowed_methods.*' => 'string|in:web,mobile,desktop,qr_scan',
+        ]);
+
+        try {
+            $employee = User::findOrFail($employeeId);
+            $employeeDetail = $employee->employeeDetail;
+
+            if (!$employeeDetail) {
+                $employeeDetail = $employee->employee()->firstOrCreate([
+                    'user_id' => $employee->id,
+                ]);
+            }
+
+            $employeeDetail->update([
+                'allowed_clock_in_methods' => $request->input('allowed_methods'),
+            ]);
+
+            return Reply::successWithData(__('messages.recordSaved'), [
+                'allowed_methods' => $employeeDetail->allowed_clock_in_methods,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Update clock in methods error: ' . $e->getMessage());
+            return Reply::error(__('messages.recordNotSaved'));
+        }
     }
 
 }

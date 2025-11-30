@@ -96,6 +96,7 @@ class MobileMicrosoftAuthController extends Controller
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'code' => 'required|string',
             'code_verifier' => 'required|string',
+            'redirect_uri' => 'nullable|string',
             'state' => 'nullable|string',
         ]);
 
@@ -126,11 +127,6 @@ class MobileMicrosoftAuthController extends Controller
             // Configure Microsoft provider dynamically
             config(['services.microsoft' => $config]);
 
-            Log::info('Processing Microsoft mobile callback', [
-                'code' => substr($request->code, 0, 10) . '...',
-                'has_code_verifier' => !empty($request->code_verifier)
-            ]);
-
             $codeVerifier = $request->code_verifier;
             if (!$codeVerifier) {
                 Log::error('Code verifier not provided in callback');
@@ -140,6 +136,14 @@ class MobileMicrosoftAuthController extends Controller
                 ], 400);
             }
 
+            $redirectUri = $request->redirect_uri ?? ($config['token_redirect'] ?? $config['redirect']);
+
+            Log::info('Processing Microsoft mobile callback', [
+                'code' => substr($request->code, 0, 10) . '...',
+                'has_code_verifier' => !empty($request->code_verifier),
+                'redirect_uri' => $redirectUri
+            ]);
+
             $client = new \GuzzleHttp\Client();
 
             $tokenResponse = $client->post('https://login.microsoftonline.com/' . ($config['tenant'] ?? 'common') . '/oauth2/v2.0/token', [
@@ -147,7 +151,7 @@ class MobileMicrosoftAuthController extends Controller
                     'client_id' => $config['client_id'],
                     'code' => $request->code,
                     'grant_type' => 'authorization_code',
-                    'redirect_uri' => $config['redirect'],
+                    'redirect_uri' => $redirectUri,
                     'code_verifier' => $codeVerifier,
                 ],
                 'headers' => [
@@ -251,6 +255,7 @@ class MobileMicrosoftAuthController extends Controller
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'code' => 'required|string',
             'code_verifier' => 'required|string',
+            'redirect_uri' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -286,6 +291,8 @@ class MobileMicrosoftAuthController extends Controller
                 ], 400);
             }
 
+            $redirectUri = $request->redirect_uri ?? ($config['token_redirect'] ?? $config['redirect']);
+
             $client = new \GuzzleHttp\Client();
 
             $response = $client->post('https://login.microsoftonline.com/' . ($config['tenant'] ?? 'common') . '/oauth2/v2.0/token', [
@@ -293,7 +300,7 @@ class MobileMicrosoftAuthController extends Controller
                     'client_id' => $config['client_id'],
                     'code' => $request->code,
                     'grant_type' => 'authorization_code',
-                    'redirect_uri' => $config['redirect'],
+                    'redirect_uri' => $redirectUri,
                     'code_verifier' => $codeVerifier,
                 ],
                 'headers' => [

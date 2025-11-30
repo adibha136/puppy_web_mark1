@@ -100,11 +100,28 @@ class AttendanceController extends Controller
                 $shift = EmployeeShift::find($attendanceSettings->default_employee_shift);
             }
             
+            // Get user's employee details for allowed clock-in methods
+            $employeeDetail = $user->employeeDetail;
+            $allowedMethods = $employeeDetail?->allowed_clock_in_methods;
+            $requestedMethod = $request->input('clock_in_method', 'web');
+
+            // Validate against allowed methods if configured
+            if ($allowedMethods && is_array($allowedMethods) && count($allowedMethods) > 0) {
+                if (!in_array($requestedMethod, $allowedMethods)) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Clock-in method ' . $requestedMethod . ' is not allowed. Allowed methods: ' . implode(', ', $allowedMethods),
+                        'allowed_methods' => $allowedMethods,
+                    ], 422);
+                }
+            }
+
             // Prepare attendance data
             $attendanceData = [
                 'user_id' => $user->id,
                 'clock_in_time' => $now->utc(), // Store in UTC in database
                 'clock_in_ip' => $request->ip(),
+                'clock_in_method' => $requestedMethod,
                 'working_from' => $request->input('working_from', 'office'),
                 'work_from_type' => $request->input('work_from_type', 'office'),
                 'latitude' => $request->input('latitude'),
@@ -221,6 +238,22 @@ class AttendanceController extends Controller
                 ], 422);
             }
 
+            // Get user's employee details for allowed clock-out methods
+            $employeeDetail = $user->employeeDetail;
+            $allowedMethods = $employeeDetail?->allowed_clock_in_methods;
+            $requestedMethod = $request->input('clock_out_method', 'web');
+
+            // Validate against allowed methods if configured
+            if ($allowedMethods && is_array($allowedMethods) && count($allowedMethods) > 0) {
+                if (!in_array($requestedMethod, $allowedMethods)) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'Clock-out method ' . $requestedMethod . ' is not allowed. Allowed methods: ' . implode(', ', $allowedMethods),
+                        'allowed_methods' => $allowedMethods,
+                    ], 422);
+                }
+            }
+
             // Calculate work duration using proper timezone conversion
             $clockInTime = Carbon::parse($attendance->clock_in_time)->setTimezone($user->company->timezone ?? config('app.timezone'));
             $clockOutTime = $now;
@@ -230,6 +263,7 @@ class AttendanceController extends Controller
             $attendance->update([
                 'clock_out_time' => $clockOutTime->utc(), // Store in UTC in database
                 'clock_out_ip' => $request->ip(),
+                'clock_out_method' => $requestedMethod,
                 'status' => 'completed',
             ]);
 
@@ -1114,6 +1148,78 @@ class AttendanceController extends Controller
         }
     }
     
+    /**
+     * Get the current user's allowed clock-in methods
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function getClockInMethods()
+    {
+        try {
+            $user = Auth::user();
+            $employeeDetail = $user->employeeDetail;
+            
+            $allowedMethods = $employeeDetail?->allowed_clock_in_methods ?? [];
+            
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    'allowed_methods' => $allowedMethods,
+                    'available_methods' => \App\Enums\ClockInMethod::all(),
+                ]
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Get clock in methods error: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to get clock-in methods: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Update the current user's allowed clock-in methods
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function updateClockInMethods(Request $request)
+    {
+        try {
+            $request->validate([
+                'allowed_methods' => 'required|array',
+                'allowed_methods.*' => 'string|in:web,mobile,desktop,qr_scan',
+            ]);
+
+            $user = Auth::user();
+            $employeeDetail = $user->employeeDetail;
+
+            if (!$employeeDetail) {
+                $employeeDetail = $user->employee()->firstOrCreate([
+                    'user_id' => $user->id,
+                ]);
+            }
+
+            $employeeDetail->update([
+                'allowed_clock_in_methods' => $request->input('allowed_methods'),
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Clock-in methods updated successfully',
+                'data' => [
+                    'allowed_methods' => $employeeDetail->allowed_clock_in_methods,
+                ]
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Update clock in methods error: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Failed to update clock-in methods: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
     /**
      * Format duration in seconds to human readable format like admin panel
      * 

@@ -811,10 +811,21 @@ trait EmployeeDashboard
             $checkTodayAttendance = Attendance::where('user_id', $this->user->id)
                 ->where(DB::raw('DATE(attendances.clock_in_time)'), '=', $now->format('Y-m-d'))->first();
 
+            $employeeDetail = $this->user->employeeDetail;
+            $allowedMethods = $employeeDetail?->allowed_clock_in_methods;
+            $clockInMethod = 'web';
+
+            if ($allowedMethods && is_array($allowedMethods) && count($allowedMethods) > 0) {
+                if (!in_array($clockInMethod, $allowedMethods)) {
+                    return Reply::error(__('messages.clockInNotAllowed', ['method' => 'web', 'allowed' => implode(', ', $allowedMethods)]));
+                }
+            }
+
             $attendance = new Attendance();
             $attendance->user_id = $this->user->id;
             $attendance->clock_in_time = $now->copy()->timezone(config('app.timezone'));
             $attendance->clock_in_ip = request()->ip();
+            $attendance->clock_in_method = $clockInMethod;
 
             $attendance->working_from = $request->working_from;
             $attendance->location_id = $request->location;
@@ -959,6 +970,16 @@ trait EmployeeDashboard
         $now = now($this->company->timezone);
         $attendance = Attendance::findOrFail($request->id);
 
+        $employeeDetail = $this->user->employeeDetail;
+        $allowedMethods = $employeeDetail?->allowed_clock_in_methods;
+        $clockOutMethod = 'web';
+
+        if ($allowedMethods && is_array($allowedMethods) && count($allowedMethods) > 0) {
+            if (!in_array($clockOutMethod, $allowedMethods)) {
+                return Reply::error(__('messages.clockOutNotAllowed', ['method' => 'web', 'allowed' => implode(', ', $allowedMethods)]));
+            }
+        }
+
         $this->attendanceSettings = attendance_setting();
 
         if ($this->attendanceSettings->ip_check == 'yes') {
@@ -971,6 +992,7 @@ trait EmployeeDashboard
 
         $attendance->clock_out_time = $now->copy()->timezone(config('app.timezone'));
         $attendance->clock_out_ip = request()->ip();
+        $attendance->clock_out_method = $clockOutMethod;
 
         $attendance->clock_out_time_location_id = $request->clockOutLocation;
         $attendance->clock_out_time_work_from_type = $request->clockOutWorkFromType;

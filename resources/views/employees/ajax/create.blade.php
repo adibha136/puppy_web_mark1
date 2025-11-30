@@ -355,6 +355,156 @@ $addDepartmentPermission = user()->permission('add_department');
                 </div>
                 <x-forms.custom-field :fields="$fields"></x-forms.custom-field>
 
+                @if (in_array('attendance', user_modules()))
+                    <h4 class="p-20 mb-0 f-21 font-weight-normal border-top-grey">
+                        @lang('modules.attendance.clockInMethods')</h4>
+                    <div class="p-20 row">
+                        <div class="col-12">
+                            <p class="mb-3 text-dark-grey f-13">@lang('modules.attendance.selectAllowedClockInMethods')</p>
+                            
+                            <div class="clock-in-methods-container">
+                                <label class="form-check">
+                                    <input 
+                                        class="form-check-input" 
+                                        type="checkbox" 
+                                        id="create_method_web" 
+                                        value="web"
+                                        name="allowed_methods[]"
+                                    >
+                                    <span class="form-check-label">
+                                        <i class="fa fa-globe"></i> @lang('modules.attendance.web')
+                                    </span>
+                                </label>
+
+                                <label class="form-check">
+                                    <input 
+                                        class="form-check-input" 
+                                        type="checkbox" 
+                                        id="create_method_mobile" 
+                                        value="mobile"
+                                        name="allowed_methods[]"
+                                    >
+                                    <span class="form-check-label">
+                                        <i class="fa fa-mobile"></i> @lang('modules.attendance.mobileApp')
+                                    </span>
+                                </label>
+
+                                <label class="form-check">
+                                    <input 
+                                        class="form-check-input" 
+                                        type="checkbox" 
+                                        id="create_method_desktop" 
+                                        value="desktop"
+                                        name="allowed_methods[]"
+                                    >
+                                    <span class="form-check-label">
+                                        <i class="fa fa-desktop"></i> @lang('modules.attendance.desktop')
+                                    </span>
+                                </label>
+
+                                <label class="form-check">
+                                    <input 
+                                        class="form-check-input" 
+                                        type="checkbox" 
+                                        id="create_method_qr_scan" 
+                                        value="qr_scan"
+                                        name="allowed_methods[]"
+                                    >
+                                    <span class="form-check-label">
+                                        <i class="fa fa-qrcode"></i> @lang('modules.attendance.qrScan')
+                                    </span>
+                                </label>
+                            </div>
+
+                            <div class="alert alert-info mt-3" id="no-methods-alert" style="display: none;">
+                                <i class="fa fa-info-circle"></i> @lang('modules.attendance.noMethodsSelected')
+                            </div>
+
+                            <style>
+                            .clock-in-methods-container {
+                                padding: 15px 0;
+                                display: grid;
+                                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                                gap: 15px;
+                            }
+
+                            .form-check {
+                                display: flex;
+                                align-items: center;
+                                padding: 12px 15px;
+                                border: 1px solid #e0e0e0;
+                                border-radius: 6px;
+                                background-color: #f9f9f9;
+                                transition: all 0.3s ease;
+                                cursor: pointer;
+                            }
+
+                            .form-check:hover {
+                                background-color: #f0f7ff;
+                                border-color: #007bff;
+                                box-shadow: 0 2px 4px rgba(0, 123, 255, 0.1);
+                            }
+
+                            .form-check-input {
+                                cursor: pointer;
+                                width: 18px;
+                                height: 18px;
+                                margin-right: 12px;
+                                margin-top: 0;
+                                flex-shrink: 0;
+                                border: 2px solid #ccc;
+                                border-radius: 3px;
+                                transition: all 0.2s ease;
+                            }
+
+                            .form-check-input:checked {
+                                background-color: #007bff;
+                                border-color: #007bff;
+                                accent-color: #007bff;
+                            }
+
+                            .form-check-input:hover {
+                                border-color: #007bff;
+                            }
+
+                            .form-check-label {
+                                margin-bottom: 0;
+                                cursor: pointer;
+                                display: flex;
+                                align-items: center;
+                                font-size: 13px;
+                                font-weight: 500;
+                                color: #333;
+                                white-space: nowrap;
+                                user-select: none;
+                            }
+
+                            .form-check-label i {
+                                margin-right: 10px;
+                                width: 18px;
+                                text-align: center;
+                                font-size: 14px;
+                                color: #555;
+                            }
+
+                            .form-check:has(.form-check-input:checked) {
+                                background-color: #e7f3ff;
+                                border-color: #0056b3;
+                            }
+
+                            .form-check:has(.form-check-input:checked) .form-check-label {
+                                color: #0056b3;
+                                font-weight: 600;
+                            }
+
+                            .form-check:has(.form-check-input:checked) .form-check-label i {
+                                color: #0056b3;
+                            }
+                            </style>
+                        </div>
+                    </div>
+                @endif
+
                 <x-form-actions>
                     <x-forms.button-primary id="save-employee-form" class="mr-3" icon="check">
                         @lang('app.save')

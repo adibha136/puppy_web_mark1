@@ -29,6 +29,7 @@ class ClockInRequest extends FormRequest
             'latitude' => 'sometimes|numeric|between:-90,90',
             'longitude' => 'sometimes|numeric|between:-180,180',
             'location_id' => 'sometimes|exists:company_addresses,id',
+            'clock_in_method' => 'sometimes|string|in:web,mobile,desktop,qr_scan',
         ];
     }
 
@@ -45,6 +46,7 @@ class ClockInRequest extends FormRequest
             'latitude.between' => 'The latitude must be between -90 and 90.',
             'longitude.between' => 'The longitude must be between -180 and 180.',
             'location_id.exists' => 'The selected location is invalid.',
+            'clock_in_method.in' => 'The clock in method field must be one of: web, mobile, desktop, qr_scan.',
         ];
     }
 }

@@ -51,6 +51,11 @@ class StoreRequest extends CoreRequest
             $rules['telegram_user_id'] = 'nullable|unique:users,telegram_user_id,null,id,company_id,' . company()->id;
         }
 
+        if (in_array('attendance', user_modules())) {
+            $rules['allowed_methods'] = 'nullable|array';
+            $rules['allowed_methods.*'] = 'string|in:web,mobile,desktop,qr_scan';
+        }
+
         $rules = $this->customFieldRules($rules);
 
         return $rules;
