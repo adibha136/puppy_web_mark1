@@ -214,6 +214,15 @@ Route::post('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::c
 Route::delete('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'destroy'])->middleware(['api.auth', 'api.rate_limit']);
 Route::get('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'list'])->middleware(['api.auth', 'api.rate_limit']);
 
+// Notification Management API Routes
+Route::get('notifications', [\App\Http\Controllers\Api\NotificationController::class, 'index'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('notifications/count', [\App\Http\Controllers\Api\NotificationController::class, 'unreadCount'])->middleware(['api.auth', 'api.rate_limit']);
+Route::put('notifications/mark-all/read', [\App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('notifications/{id}', [\App\Http\Controllers\Api\NotificationController::class, 'show'])->middleware(['api.auth', 'api.rate_limit']);
+Route::put('notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'markAsRead'])->middleware(['api.auth', 'api.rate_limit']);
+Route::delete('notifications/{id}', [\App\Http\Controllers\Api\NotificationController::class, 'destroy'])->middleware(['api.auth', 'api.rate_limit']);
+Route::delete('notifications', [\App\Http\Controllers\Api\NotificationController::class, 'destroyAll'])->middleware(['api.auth', 'api.rate_limit']);
+
 // Additional API routes for other modules can be added here
 Route::group(['namespace' => 'App\Http\Controllers\Api'], function () {
     // Additional routes can be added here
