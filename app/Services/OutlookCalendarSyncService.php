@@ -7,11 +7,13 @@ use App\Models\Calendar;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class OutlookCalendarSyncService
 {
     private const OUTLOOK_CALENDAR_TYPE = 'outlook';
     private const GOOGLE_CALENDAR_TYPE = 'google';
+    private const TOKEN_REFRESH_BUFFER = 300; // Refresh token 5 minutes before expiry
 
     public function validateOutlookAccess($user)
     {
@@ -58,12 +60,27 @@ class OutlookCalendarSyncService
                 ];
             }
 
-            if (!$company->outlook_token_expires_at || $company->outlook_token_expires_at < now()) {
+            if (!$company->outlook_token_expires_at) {
                 return [
                     'success' => false,
-                    'error' => 'Outlook token expired. Please reconnect.',
-                    'code' => 'TOKEN_EXPIRED'
+                    'error' => 'No Outlook token expiration time found',
+                    'code' => 'NO_TOKEN_EXPIRY'
                 ];
+            }
+
+            $tokenExpiresAt = $company->outlook_token_expires_at;
+            $refreshBuffer = now()->addSeconds(self::TOKEN_REFRESH_BUFFER);
+
+            if ($tokenExpiresAt <= $refreshBuffer) {
+                $refreshed = $this->refreshOutlookToken($company);
+                if (!$refreshed) {
+                    return [
+                        'success' => false,
+                        'error' => 'Outlook token expired and refresh failed. Please reconnect.',
+                        'code' => 'TOKEN_EXPIRED'
+                    ];
+                }
+                $company = $company->fresh();
             }
 
             if (!$company->outlook_access_token) {
@@ -86,6 +103,62 @@ class OutlookCalendarSyncService
                 'error' => 'Validation error: ' . $e->getMessage(),
                 'code' => 'VALIDATION_ERROR'
             ];
+        }
+    }
+
+    private function refreshOutlookToken($company)
+    {
+        try {
+            if (!$company->outlook_refresh_token) {
+                Log::warning('No refresh token available for company', ['company_id' => $company->id]);
+                return false;
+            }
+
+            $settings = DB::table('global_settings')->first();
+            if (!$settings || !$settings->outlook_client_id || !$settings->outlook_client_secret) {
+                Log::warning('Outlook credentials not configured', ['company_id' => $company->id]);
+                return false;
+            }
+
+            $tenant = $settings->outlook_tenant_id ?? 'common';
+            $tokenUrl = "https://login.microsoftonline.com/{$tenant}/oauth2/v2.0/token";
+
+            $response = Http::post($tokenUrl, [
+                'client_id' => $settings->outlook_client_id,
+                'client_secret' => $settings->outlook_client_secret,
+                'refresh_token' => $company->outlook_refresh_token,
+                'grant_type' => 'refresh_token',
+                'scope' => 'Calendars.ReadWrite offline_access'
+            ]);
+
+            if (!$response->successful()) {
+                Log::error('Outlook token refresh failed', [
+                    'company_id' => $company->id,
+                    'response' => $response->json()
+                ]);
+                return false;
+            }
+
+            $data = $response->json();
+            $expiresIn = $data['expires_in'] ?? 3600;
+
+            $company->update([
+                'outlook_access_token' => $data['access_token'],
+                'outlook_refresh_token' => $data['refresh_token'] ?? $company->outlook_refresh_token,
+                'outlook_token_expires_at' => now()->addSeconds($expiresIn)
+            ]);
+
+            Log::info('Outlook token refreshed successfully', [
+                'company_id' => $company->id,
+                'expires_at' => $company->outlook_token_expires_at
+            ]);
+
+            return true;
+        } catch (\Exception $e) {
+            Log::error('Outlook token refresh exception: ' . $e->getMessage(), [
+                'company_id' => $company->id
+            ]);
+            return false;
         }
     }
 
@@ -285,7 +358,7 @@ class OutlookCalendarSyncService
             $accessToken = $company->outlook_access_token;
             $calendarId = $company->outlook_calendar_id ?? 'calendar';
 
-            $response = \Http::withToken($accessToken)
+            $response = Http::withToken($accessToken)
                 ->post("https://graph.microsoft.com/v1.0/me/calendars/{$calendarId}/events", $eventData);
 
             if ($response->successful()) {
@@ -293,6 +366,39 @@ class OutlookCalendarSyncService
                     'success' => true,
                     'outlook_id' => $response->json('id')
                 ];
+            } elseif ($response->status() === 401) {
+                Log::warning('Outlook token expired during event creation, attempting refresh', [
+                    'company_id' => $company->id
+                ]);
+
+                if ($this->refreshOutlookToken($company)) {
+                    $company = $company->fresh();
+                    $accessToken = $company->outlook_access_token;
+
+                    $retryResponse = Http::withToken($accessToken)
+                        ->post("https://graph.microsoft.com/v1.0/me/calendars/{$calendarId}/events", $eventData);
+
+                    if ($retryResponse->successful()) {
+                        return [
+                            'success' => true,
+                            'outlook_id' => $retryResponse->json('id')
+                        ];
+                    }
+
+                    $errorMsg = $retryResponse->json('error.message', 'Unknown error after token refresh');
+                    Log::error('Outlook API error after token refresh', ['error' => $retryResponse->json()]);
+                    return [
+                        'success' => false,
+                        'error' => $errorMsg,
+                        'code' => 'API_ERROR'
+                    ];
+                } else {
+                    return [
+                        'success' => false,
+                        'error' => 'Outlook token expired and refresh failed',
+                        'code' => 'TOKEN_REFRESH_FAILED'
+                    ];
+                }
             } else {
                 $errorMsg = $response->json('error.message', 'Unknown error');
                 Log::error('Outlook API error', ['error' => $response->json()]);
@@ -317,11 +423,38 @@ class OutlookCalendarSyncService
         try {
             $accessToken = $company->outlook_access_token;
 
-            $response = \Http::withToken($accessToken)
+            $response = Http::withToken($accessToken)
                 ->patch("https://graph.microsoft.com/v1.0/me/events/{$outlookEventId}", $eventData);
 
             if ($response->successful()) {
                 return ['success' => true];
+            } elseif ($response->status() === 401) {
+                Log::warning('Outlook token expired during event update, attempting refresh', [
+                    'company_id' => $company->id
+                ]);
+
+                if ($this->refreshOutlookToken($company)) {
+                    $company = $company->fresh();
+                    $accessToken = $company->outlook_access_token;
+
+                    $retryResponse = Http::withToken($accessToken)
+                        ->patch("https://graph.microsoft.com/v1.0/me/events/{$outlookEventId}", $eventData);
+
+                    if ($retryResponse->successful()) {
+                        return ['success' => true];
+                    }
+
+                    Log::error('Outlook API error after token refresh during update', ['error' => $retryResponse->json()]);
+                    return [
+                        'success' => false,
+                        'error' => $retryResponse->json('error.message', 'Unknown error after token refresh')
+                    ];
+                } else {
+                    return [
+                        'success' => false,
+                        'error' => 'Outlook token expired and refresh failed'
+                    ];
+                }
             } else {
                 Log::error('Outlook update error', ['error' => $response->json()]);
                 return [
@@ -343,11 +476,38 @@ class OutlookCalendarSyncService
         try {
             $accessToken = $company->outlook_access_token;
 
-            $response = \Http::withToken($accessToken)
+            $response = Http::withToken($accessToken)
                 ->delete("https://graph.microsoft.com/v1.0/me/events/{$outlookEventId}");
 
             if ($response->status() === 204 || $response->successful()) {
                 return ['success' => true];
+            } elseif ($response->status() === 401) {
+                Log::warning('Outlook token expired during event deletion, attempting refresh', [
+                    'company_id' => $company->id
+                ]);
+
+                if ($this->refreshOutlookToken($company)) {
+                    $company = $company->fresh();
+                    $accessToken = $company->outlook_access_token;
+
+                    $retryResponse = Http::withToken($accessToken)
+                        ->delete("https://graph.microsoft.com/v1.0/me/events/{$outlookEventId}");
+
+                    if ($retryResponse->status() === 204 || $retryResponse->successful()) {
+                        return ['success' => true];
+                    }
+
+                    Log::error('Outlook API error after token refresh during delete', ['error' => $retryResponse->json()]);
+                    return [
+                        'success' => false,
+                        'error' => $retryResponse->json('error.message', 'Unknown error after token refresh')
+                    ];
+                } else {
+                    return [
+                        'success' => false,
+                        'error' => 'Outlook token expired and refresh failed'
+                    ];
+                }
             } else {
                 Log::error('Outlook delete error', ['error' => $response->json()]);
                 return [
