@@ -156,6 +156,7 @@ return array(
         'projects' => 'Projects',
         'taskCalendar' => 'Task Calendar',
         'calendar' => 'Calendar',
+        'microsoftToDo' => 'Microsoft To Do',
         'messages' => 'Messages',
         'customFields' => 'Custom Fields',
         'events' => 'Events',

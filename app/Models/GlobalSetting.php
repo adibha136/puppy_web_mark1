@@ -208,6 +208,7 @@ class GlobalSetting extends BaseModel
         'accept_estimates',
         'attendance_settings',
         'attendances',
+        'calendars',
         'client_categories',
         'client_contacts',
         'client_details',

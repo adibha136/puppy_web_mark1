@@ -1272,3 +1272,55 @@ if (!function_exists('isRtl')) {
     }
 
 }
+
+if (!function_exists('user_modules')) {
+
+    function user_modules($userId = null)
+    {
+        try {
+            if (!$userId) {
+                $currentUser = user();
+                if (!$currentUser) {
+                    return [];
+                }
+                $userId = $currentUser->id;
+            }
+
+            if (!$userId) {
+                return [];
+            }
+
+            $u = \App\Models\User::with('roles')->find($userId);
+            if (!$u) {
+                return [];
+            }
+
+            if (!$u->roles || $u->roles->isEmpty()) {
+                return [];
+            }
+
+            $userRoles = $u->roles->pluck('name')->toArray();
+            if (empty($userRoles)) {
+                return [];
+            }
+
+            $companyId = $u->company_id;
+            if (!$companyId) {
+                return [];
+            }
+
+            $modules = \DB::table('module_settings')
+                ->where('company_id', $companyId)
+                ->where('status', 'active')
+                ->whereIn('type', $userRoles)
+                ->pluck('module_name')
+                ->toArray();
+
+            return $modules ?: [];
+        } catch (\Throwable $e) {
+            \Log::error('Error in user_modules function: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+}

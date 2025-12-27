@@ -208,6 +208,13 @@ class MicrosoftAuthController extends Controller
                 $user = $this->createNewUser($microsoftUser, $userInfo);
             }
             
+            // Save Microsoft tokens to company
+            if ($user->company) {
+                $this->saveMicrosoftTokens($user->company, $microsoftUser);
+            } else {
+                \Log::error('User has no company assigned', ['user_id' => $user->id, 'email' => $user->email]);
+            }
+            
             // Login the user
             Auth::login($user, true);
             
@@ -218,6 +225,65 @@ class MicrosoftAuthController extends Controller
         } catch (Exception $e) {
             DB::rollback();
             return redirect()->route('login')->with('error', 'Failed to create/update user: ' . $e->getMessage());
+        }
+    }
+    
+    private function saveMicrosoftTokens($company, $microsoftUser)
+    {
+        try {
+            $tokenData = $microsoftUser->token;
+            $refreshToken = null;
+            $expiresIn = 3600;
+            
+            $objectVars = get_object_vars($microsoftUser) ?: [];
+            
+            \Log::info('Microsoft user object details', [
+                'has_refreshToken_property' => property_exists($microsoftUser, 'refreshToken'),
+                'has_expiresIn_property' => property_exists($microsoftUser, 'expiresIn'),
+                'microsoftUser_vars' => array_keys($objectVars),
+                'token_data_length' => strlen($tokenData ?? '')
+            ]);
+            
+            if (property_exists($microsoftUser, 'refreshToken')) {
+                $refreshToken = $microsoftUser->refreshToken;
+                \Log::info('Found refreshToken as property', ['length' => strlen($refreshToken ?? '')]);
+            }
+            
+            if (property_exists($microsoftUser, 'expiresIn')) {
+                $expiresIn = $microsoftUser->expiresIn;
+            }
+            
+            if (method_exists($microsoftUser, 'getRaw')) {
+                $raw = $microsoftUser->getRaw();
+                \Log::info('Raw Microsoft response keys', ['keys' => array_keys($raw ?? [])]);
+                
+                if (isset($raw['refresh_token'])) {
+                    $refreshToken = $raw['refresh_token'];
+                    \Log::info('Found refresh_token in raw data', ['length' => strlen($refreshToken)]);
+                }
+                if (isset($raw['expires_in'])) {
+                    $expiresIn = $raw['expires_in'];
+                }
+            }
+            
+            $company->update([
+                'outlook_access_token' => $tokenData,
+                'outlook_refresh_token' => $refreshToken,
+                'outlook_token_expires_at' => now()->addSeconds($expiresIn)
+            ]);
+            
+            \Log::info('Microsoft tokens saved for company', [
+                'company_id' => $company->id,
+                'has_refresh_token' => !empty($refreshToken),
+                'access_token_length' => strlen($tokenData ?? ''),
+                'expires_at' => $company->outlook_token_expires_at
+            ]);
+        } catch (Exception $e) {
+            \Log::error('Failed to save Microsoft tokens', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'company_id' => $company->id
+            ]);
         }
     }
 

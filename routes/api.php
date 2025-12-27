@@ -219,6 +219,18 @@ Route::put('calendar-events/{eventId}', [\App\Http\Controllers\Api\CalendarContr
 Route::delete('calendar-events/{eventId}', [\App\Http\Controllers\Api\CalendarController::class, 'deleteEvent'])->middleware(['api.auth', 'api.rate_limit']);
 Route::get('calendar-events/{eventId}/sync-status', [\App\Http\Controllers\Api\CalendarController::class, 'getEventSyncStatus'])->middleware(['api.auth', 'api.rate_limit']);
 
+// Microsoft To Do Management API Routes
+Route::get('microsoft-todo/lists', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'lists'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/lists/{listId}/tasks', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'tasksByList'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/all-tasks', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'allTasks'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/lists/{listId}/tasks/{taskId}', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'taskDetail'])->middleware(['api.auth', 'api.rate_limit']);
+Route::patch('microsoft-todo/lists/{listId}/tasks/{taskId}', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'updateTask'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('microsoft-todo/lists/{listId}/tasks/{taskId}/complete', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'markComplete'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('microsoft-todo/lists/{listId}/tasks/{taskId}/incomplete', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'markIncomplete'])->middleware(['api.auth', 'api.rate_limit']);
+Route::patch('microsoft-todo/lists/{listId}/tasks/{taskId}/priority', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'updatePriority'])->middleware(['api.auth', 'api.rate_limit']);
+Route::patch('microsoft-todo/lists/{listId}/tasks/{taskId}/due-date', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'updateDueDate'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('microsoft-todo/lists/{listId}/tasks/{taskId}/move', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'moveTask'])->middleware(['api.auth', 'api.rate_limit']);
+
 // Device Token Management API Routes
 Route::post('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'store'])->middleware(['api.auth', 'api.rate_limit']);
 Route::delete('device-tokens', [\App\Http\Controllers\Api\DeviceTokenController::class, 'destroy'])->middleware(['api.auth', 'api.rate_limit']);
@@ -232,6 +244,19 @@ Route::get('notifications/{id}', [\App\Http\Controllers\Api\NotificationControll
 Route::put('notifications/{id}/read', [\App\Http\Controllers\Api\NotificationController::class, 'markAsRead'])->middleware(['api.auth', 'api.rate_limit']);
 Route::delete('notifications/{id}', [\App\Http\Controllers\Api\NotificationController::class, 'destroy'])->middleware(['api.auth', 'api.rate_limit']);
 Route::delete('notifications', [\App\Http\Controllers\Api\NotificationController::class, 'destroyAll'])->middleware(['api.auth', 'api.rate_limit']);
+
+// Microsoft To Do API Routes
+Route::get('microsoft-todo/lists', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'lists'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/all-tasks', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'allTasks'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/lists/{listId}/tasks', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'tasksByList'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/lists/{listId}/tasks/{taskId}', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'taskDetail'])->middleware(['api.auth', 'api.rate_limit']);
+Route::get('microsoft-todo/lists/{listId}/tasks/{taskId}/attachments', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'taskAttachments'])->middleware(['api.auth', 'api.rate_limit']);
+Route::patch('microsoft-todo/lists/{listId}/tasks/{taskId}', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'updateTask'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('microsoft-todo/lists/{listId}/tasks/{taskId}/mark-complete', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'markComplete'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('microsoft-todo/lists/{listId}/tasks/{taskId}/mark-incomplete', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'markIncomplete'])->middleware(['api.auth', 'api.rate_limit']);
+Route::patch('microsoft-todo/lists/{listId}/tasks/{taskId}/priority', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'updatePriority'])->middleware(['api.auth', 'api.rate_limit']);
+Route::patch('microsoft-todo/lists/{listId}/tasks/{taskId}/due-date', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'updateDueDate'])->middleware(['api.auth', 'api.rate_limit']);
+Route::post('microsoft-todo/lists/{listId}/tasks/{taskId}/move', [\App\Http\Controllers\Api\MicrosoftToDoController::class, 'moveTask'])->middleware(['api.auth', 'api.rate_limit']);
 
 // Additional API routes for other modules can be added here
 Route::group(['namespace' => 'App\Http\Controllers\Api'], function () {

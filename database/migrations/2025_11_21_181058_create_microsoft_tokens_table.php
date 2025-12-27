@@ -14,7 +14,7 @@ return new class extends Migration
         if (!Schema::hasTable('microsoft_tokens')) {
             Schema::create('microsoft_tokens', function (Blueprint $table) {
                 $table->id();
-                $table->unsignedBigInteger('user_id')->unique()->index();
+                $table->unsignedInteger('user_id')->unique()->index();
                 $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');
                 $table->text('access_token');
                 $table->text('refresh_token')->nullable();

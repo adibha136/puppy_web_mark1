@@ -243,6 +243,16 @@ class OutlookCalendarHelper
     public static function getEvents(?Carbon $startDate = null, ?Carbon $endDate = null): array
     {
         try {
+            $company = company();
+            if (!$company) {
+                Log::error('No company found for Outlook events');
+                return [];
+            }
+
+            if (!self::refreshTokenIfNeeded()) {
+                Log::warning('Token refresh failed or no refresh token available for Outlook events');
+            }
+
             $client = self::getHttpClient();
             if (!$client) {
                 return [];

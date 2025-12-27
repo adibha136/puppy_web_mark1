@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\GdprController;
 use App\Http\Controllers\DealController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\MicrosoftToDoController;
 use App\Http\Controllers\AwardController;
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\LeaveController;
@@ -471,6 +472,14 @@ Route::group(['middleware' => 'auth', 'prefix' => 'account'], function () {
 
     Route::resource('tasks', TaskController::class);
 
+    // Microsoft To Do
+    Route::group(['middleware' => 'check.tasks.module'], function () {
+        Route::get('microsoft-todo', [MicrosoftToDoController::class, 'index'])->name('microsoft-todo.index');
+        Route::get('microsoft-todo/lists', [MicrosoftToDoController::class, 'lists'])->name('microsoft-todo.lists');
+        Route::get('microsoft-todo/lists/{listId}', [MicrosoftToDoController::class, 'show'])->name('microsoft-todo.show');
+        Route::get('microsoft-todo/lists/{listId}/tasks/{taskId}', [MicrosoftToDoController::class, 'detail'])->name('microsoft-todo.detail');
+    });
+
     // Holidays
     Route::get('holidays/mark-holiday', [HolidayController::class, 'markHoliday'])->name('holidays.mark_holiday');
     Route::post('holidays/mark-holiday-store', [HolidayController::class, 'markDayHoliday'])->name('holidays.mark_holiday_store');
@@ -898,5 +907,19 @@ Route::group(['middleware' => 'auth', 'prefix' => 'account'], function () {
 
     Route::post('gantt_link.task_update', [GanttLinkController::class, 'taskUpdateController'])->name('gantt_link.task_update');
     Route::resource('gantt_link', GanttLinkController::class);
+
+    Route::group(['prefix' => 'microsoft-todo'], function () {
+        Route::get('/', [MicrosoftToDoController::class, 'index'])->name('microsoft-todo.index');
+        Route::get('lists', [MicrosoftToDoController::class, 'lists'])->name('microsoft-todo.lists');
+        Route::get('lists/{listId}', [MicrosoftToDoController::class, 'show'])->name('microsoft-todo.show');
+        Route::get('lists/{listId}/tasks/{taskId}', [MicrosoftToDoController::class, 'detail'])->name('microsoft-todo.detail');
+        Route::post('lists/{listId}/tasks/{taskId}/complete', [MicrosoftToDoController::class, 'markComplete'])->name('microsoft-todo.mark-complete');
+        Route::post('lists/{listId}/tasks/{taskId}/incomplete', [MicrosoftToDoController::class, 'markIncomplete'])->name('microsoft-todo.mark-incomplete');
+        Route::patch('lists/{listId}/tasks/{taskId}/status', [MicrosoftToDoController::class, 'updateStatus'])->name('microsoft-todo.update-status');
+        Route::patch('lists/{listId}/tasks/{taskId}/priority', [MicrosoftToDoController::class, 'updatePriority'])->name('microsoft-todo.update-priority');
+        Route::patch('lists/{listId}/tasks/{taskId}/due-date', [MicrosoftToDoController::class, 'updateDueDate'])->name('microsoft-todo.update-due-date');
+        Route::patch('lists/{listId}/tasks/{taskId}/title', [MicrosoftToDoController::class, 'updateTitle'])->name('microsoft-todo.update-title');
+        Route::post('lists/{listId}/tasks/{taskId}/move', [MicrosoftToDoController::class, 'moveToList'])->name('microsoft-todo.move-to-list');
+    });
 
 });

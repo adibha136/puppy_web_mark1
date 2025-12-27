@@ -137,6 +137,9 @@
                 @if (in_array('tasks', user_modules()) && $sidebarUserPermissions['view_tasks'] != 5 && $sidebarUserPermissions['view_tasks'] != 'none')
                     <x-sub-menu-item :link="route('tasks.index')" :text="__('app.menu.tasks')" />
                 @endif
+                @if (user() && in_array('tasks', user_modules()))
+                    <x-sub-menu-item :link="route('microsoft-todo.index')" :text="__('app.menu.microsoftToDo')" />
+                @endif
                 @if (in_array('timelogs', user_modules()) && $sidebarUserPermissions['view_timelogs'] != 5 && $sidebarUserPermissions['view_timelogs'] != 'none')
                     <x-sub-menu-item :link="route('timelogs.index')" :text="__('app.menu.timeLogs')" />
                 @endif

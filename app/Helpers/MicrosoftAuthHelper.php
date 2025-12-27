@@ -72,7 +72,12 @@ class MicrosoftAuthHelper
      */
     public static function getScopes()
     {
-        $baseScopes = ['User.Read'];
+        $baseScopes = [
+            'User.Read',
+            'offline_access',
+            'Calendars.ReadWrite',
+            'Tasks.ReadWrite'
+        ];
         
         // Add additional scopes for single-tenant applications
         if (self::getTenantType() === 'single-tenant') {
